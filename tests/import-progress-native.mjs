@@ -142,7 +142,7 @@ try{
      assert.equal((await saved()).count,91,"The companion test starts with 91 purchases");
      let glUrl;if(firefox){await driver.send('Marionette:SetContext',{value:'chrome'});const result=await driver.send('WebDriver:ExecuteScript',{script:'return WebExtensionPolicy.getByID(arguments[0]).getURL(arguments[1]);',args:[centralId,'options.html'],newSandbox:true});glUrl=result.value??result;await driver.send('Marionette:SetContext',{value:'content'});}else glUrl='chrome-extension://'+centralId+'/options.html';
      centralOptionsUrl=glUrl;const fanUrl=reportUrl.replace('test-report.html','src/options.html');
-     await verifyFanaticalNativeSync({browser:firefox?'Firefox':'Chrome',peerId:fanId,navigate,evaluate,wait,glUrl,fanUrl,openOrders,scan,restart:async()=>{driver.close?.();child.kill();await exited;await startBrowser();},setSource:value=>{size=value.size;fail=value.fail;headerless=false;denied=false;retry=false;}});
+     await verifyFanaticalNativeSync({browser:firefox?'Firefox':'Chrome',peerId:fanId,navigate,evaluate,wait,glUrl,fanUrl,openOrders,scan,accounting:process.argv.includes('--sharing-accounting'),restart:async()=>{driver.close?.();child.kill();await exited;await startBrowser();},setSource:value=>{size=value.size;fail=value.fail;headerless=false;denied=false;retry=false;}});
    }
    // Long Full scans read order details in batches: a stop keeps the verified batches, and after a
    // browser restart the next Full scan reads only the remaining orders before its complete commit.
@@ -261,6 +261,7 @@ try{
    const tenReport=JSON.parse(await wait('return document.documentElement.dataset.testExport;','Ten-item report missing'));
    assert.equal(tenReport.incompleteBundles,1);assert.equal(tenReport.compatibility.components.bundlesPartiallyVerified,1);assert.equal(tenReport.compatibility.components.productsAdmittedFromPartialBundles,9);assert.equal(tenReport.completeCheckpointAdvanced,false);assert(!/ten-|Ten /.test(JSON.stringify(tenReport)));
    const nineSaved=await saved();assert.deepEqual(tenOf(nineSaved).map(i=>i.sourceItemId),[0,1,2,3,5,6,7,8,9].map(i=>'ten-product-'+i));
+   if(!archive&&!legacyKeys){assert.equal(tenReport.libraryProductRecordsAfterSave,nineSaved.count);assert(tenReport.verifiedProductRecordsSaved<nineSaved.count,'The scan projection and current library use different scopes');}
    await openOrders();await scan('new');assert.equal(counts.details,1);assert.deepEqual(tenOf(await saved()),tenOf(nineSaved));
    driver.close?.();child.kill();await exited;await startBrowser();await openOrders();await scan('new');assert.equal(counts.details,1);const afterRestart=await saved();assert.deepEqual(tenOf(afterRestart),tenOf(nineSaved));assert.deepEqual(afterRestart.fingerprints,nineSaved.fingerprints);
    tenBundle='fixed';await openOrders();await scan('new');const tenSaved=await saved();

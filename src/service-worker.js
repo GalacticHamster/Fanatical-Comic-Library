@@ -83,7 +83,7 @@ const SCAN_FAILURES = Object.freeze({
   'save-failed':'The validated scan could not be saved. Your previous purchases were kept. Export the scan report.',
   'account-check-failed':'The local account could not be selected. Check Saved accounts and retry.'
 });
-function scanReport({code,diagnostic={},requestedFull=false,actualFull=null,storageAdmission='not-reached',localAccountConfirmed=false,outcome=code==='complete'?'complete':'unsafe',verifiedPurchasesSaved=0,verifiedProductRecordsSaved=0,unresolvedOrders=0,failures=[],acquisitionComplete=false,partialPurchasesSaved=0,partialProductRecordsSaved=0,partialProductRecordsPreviouslySaved=0,incompleteBundles=0,recoveryScopesRemaining=0}={}) {
+function scanReport({code,diagnostic={},requestedFull=false,actualFull=null,storageAdmission='not-reached',localAccountConfirmed=false,outcome=code==='complete'?'complete':'unsafe',verifiedPurchasesSaved=0,verifiedProductRecordsSaved=0,libraryProductRecordsAfterSave=null,unresolvedOrders=0,failures=[],acquisitionComplete=false,partialPurchasesSaved=0,partialProductRecordsSaved=0,partialProductRecordsPreviouslySaved=0,incompleteBundles=0,recoveryScopesRemaining=0}={}) {
   code=Object.hasOwn(SCAN_FAILURES,code)||code==='complete'?code:'page-exception';
   const count=(value,max)=>Number.isSafeInteger(value)&&value>=0&&value<=max?value:null;
   const version=chrome.runtime.getManifest?.().version;
@@ -103,7 +103,7 @@ function scanReport({code,diagnostic={},requestedFull=false,actualFull=null,stor
     acquisitionComplete:storageAdmission==='committed'&&(outcome==='complete'||acquisitionComplete===true),
     ...(compatibility?{compatibility}:{}),
     listingEvidence:diagnostic.listingEvidence&&typeof diagnostic.listingEvidence==='object'?Object.fromEntries(['arrayPages','objectPages','otherPages','headersReadablePages','linkHeaderPages','totalCountHeaderPages','contentRangeHeaderPages','nextReferencePages'].map(k=>[k,count(diagnostic.listingEvidence[k],1000)])):null,
-    outcome:['complete','partial-extraction','partial-discovery','unsafe'].includes(outcome)?outcome:'unsafe',verifiedPurchasesSaved:count(verifiedPurchasesSaved,100000),verifiedProductRecordsSaved:count(verifiedProductRecordsSaved,500000),unresolvedOrders:count(unresolvedOrders,100000),
+    outcome:['complete','partial-extraction','partial-discovery','unsafe'].includes(outcome)?outcome:'unsafe',verifiedPurchasesSaved:count(verifiedPurchasesSaved,100000),verifiedProductRecordsSaved:count(verifiedProductRecordsSaved,500000),libraryProductRecordsAfterSave:count(libraryProductRecordsAfterSave,500000),unresolvedOrders:count(unresolvedOrders,100000),
     // Purchases saved in part: their verified items were saved while other parts stay unresolved.
     partialPurchasesSaved:count(partialPurchasesSaved,100000),partialProductRecordsSaved:count(partialProductRecordsSaved,500000),partialProductRecordsPreviouslySaved:count(partialProductRecordsPreviouslySaved,500000),
     // Purchased bundles saved in part in this attempt, and partly resolved purchases still awaiting recovery.
@@ -165,7 +165,7 @@ async function importPurchases({ fullScan = false, profileLabel='', confirmed=fa
     progressPhase('saving');
     const stageBatch=Boolean(batch&&(batch.pass||projected.deferredOrderFingerprints?.length));
     const partial=await syncStore.execute('commitPartial',[scan.token,projected,tab.id,stageBatch,navigation]);
-    return {...partial,...(batch?{batchRound:{...projected,compatibility:authority.compatibility},batchToken:scan.token,batchTabId:tab.id}:{}),failureExplanation:SCAN_FAILURES[primary.code],scanDiagnostic:scanReport({code:primary.code,diagnostic:pageDiagnostic,requestedFull,actualFull:fullScan,localAccountConfirmed:true,storageAdmission:'committed',outcome:partial.outcome,verifiedPurchasesSaved:partial.verifiedPurchasesSaved,verifiedProductRecordsSaved:projected.items.length,unresolvedOrders:partial.unresolvedOrders,failures:projected.failures,acquisitionComplete:partial.acquisitionComplete,partialPurchasesSaved:partial.partialPurchasesSaved,partialProductRecordsSaved:partial.partialProductRecordsSaved,partialProductRecordsPreviouslySaved:partial.partialProductRecordsPreviouslySaved,incompleteBundles:partial.incompleteBundles,recoveryScopesRemaining:partial.recoveryScopesRemaining})};
+    return {...partial,...(batch?{batchRound:{...projected,compatibility:authority.compatibility},batchToken:scan.token,batchTabId:tab.id}:{}),failureExplanation:SCAN_FAILURES[primary.code],scanDiagnostic:scanReport({code:primary.code,diagnostic:pageDiagnostic,requestedFull,actualFull:fullScan,localAccountConfirmed:true,storageAdmission:'committed',outcome:partial.outcome,verifiedPurchasesSaved:partial.verifiedPurchasesSaved,verifiedProductRecordsSaved:projected.items.length,libraryProductRecordsAfterSave:partial.ownedLeafProducts,unresolvedOrders:partial.unresolvedOrders,failures:projected.failures,acquisitionComplete:partial.acquisitionComplete,partialPurchasesSaved:partial.partialPurchasesSaved,partialProductRecordsSaved:partial.partialProductRecordsSaved,partialProductRecordsPreviouslySaved:partial.partialProductRecordsPreviouslySaved,incompleteBundles:partial.incompleteBundles,recoveryScopesRemaining:partial.recoveryScopesRemaining})};
   }
   if(batch&&!fullScan){
     // Publish the last verified purchases before attempting reconciliation.
@@ -239,7 +239,7 @@ async function importFullScan(options={}){
       const {batchRound,batchComplete,batchToken,batchTabId,...result}=round;
       const explained=problem??round;
       await syncStore.execute('fullScanTotals',[done.size,failed.size+deferred.size]);
-      return {...result,addedProducts:added,verifiedPurchasesSaved:done.size,unresolvedOrders:failed.size+deferred.size,failureExplanation:explained.failureExplanation,fullScanPass:{verifiedOrders:done.size,remainingOrders:failed.size+deferred.size,batches:pass.parts},scanDiagnostic:{...explained.scanDiagnostic,verifiedPurchasesSaved:Math.min(done.size,100000),unresolvedOrders:Math.min(failed.size+deferred.size,100000)}};
+      return {...result,addedProducts:added,verifiedPurchasesSaved:done.size,unresolvedOrders:failed.size+deferred.size,failureExplanation:explained.failureExplanation,fullScanPass:{verifiedOrders:done.size,remainingOrders:failed.size+deferred.size,batches:pass.parts},scanDiagnostic:{...explained.scanDiagnostic,libraryProductRecordsAfterSave:result.ownedLeafProducts??null,verifiedPurchasesSaved:Math.min(done.size,100000),unresolvedOrders:Math.min(failed.size+deferred.size,100000)}};
     }
     round=await importPurchases(later,{limit:FULL_SCAN_BATCH,known:[...done],retryLater:[...failed],pass});
   }
@@ -297,7 +297,7 @@ async function commitCompleteScan({scan,tab,stored,fullScan,scanHistoryMissing,p
     fanaticalLastScanAttempt: { status: 'complete', scanMode: summary.scanMode, attemptedAt: importedAt },
     ...(projected.rejectedPurchaseItems?{rejectedPurchaseItems:projected.rejectedPurchaseItems}:{})
   },tab.id,false,navigation]);
-  return {...summary,...(projected.partialScanVersion?{acquisitionComplete:true,outcome:'complete',verifiedPurchasesSaved:projected.ordersScanned,unresolvedOrders:0,completeCheckpointAdvanced:true}:{}),scanDiagnostic:scanReport({code:'complete',diagnostic:{...pageDiagnostic,stage:'complete'},requestedFull,actualFull:fullScan,localAccountConfirmed:true,storageAdmission:'committed',verifiedPurchasesSaved:projected.ordersScanned,verifiedProductRecordsSaved:projected.items.length})};
+  return {...summary,...(projected.partialScanVersion?{acquisitionComplete:true,outcome:'complete',verifiedPurchasesSaved:projected.ordersScanned,unresolvedOrders:0,completeCheckpointAdvanced:true}:{}),scanDiagnostic:scanReport({code:'complete',diagnostic:{...pageDiagnostic,stage:'complete'},requestedFull,actualFull:fullScan,localAccountConfirmed:true,storageAdmission:'committed',verifiedPurchasesSaved:projected.ordersScanned,verifiedProductRecordsSaved:projected.items.length,libraryProductRecordsAfterSave:summary.ownedLeafProducts})};
   }catch(error){
     error.scanDiagnostic??=scanReport({code:'save-failed',diagnostic:{...pageDiagnostic,stage},requestedFull,actualFull:fullScan,localAccountConfirmed:true,storageAdmission:'attempted'});
     error.scanToken=scan.token;error.scanTabId=tab.id;throw error;
