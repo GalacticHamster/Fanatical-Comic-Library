@@ -1,0 +1,50 @@
+{
+ "_id": "5f00000000000000000000c6",
+ "status": "COMPLETE",
+ "date": "2025-06-06T08:00:00.000Z",
+ "canBeRefunded": false,
+ "canBeRefundedReason": "synthetic",
+ "canConvertToGiftOrder": false,
+ "payment": {},
+ "report": {
+  "currencyCode": "USD"
+ },
+ "loc": {},
+ "items": [
+  {
+   "_id": "5f000000000000000000005b",
+   "name": "Synthetic Refunded Ebook",
+   "slug": "synthetic-refunded-ebook",
+   "type": "book",
+   "display_type": "book",
+   "status": "refunded",
+   "cover": "synthetic-cover.jpg",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "noKeyDelivery": true,
+   "serialExpiry": null,
+   "support_link": "",
+   "downloads": [
+    {
+     "_id": "5f000000000000000000005a",
+     "cover_type": null,
+     "cover_alt_text": null,
+     "carousel_type": null,
+     "files": [
+      {
+       "_id": "5f0000000000000000000059",
+       "format": "pdf",
+       "path": "45eaa9252865dccfb4528a05a005a5a9.synthetic_refunded.pdf",
+       "md5": "45eaa9252865dccfb4528a05a005a5a9",
+       "size": 6000000
+      }
+     ]
+    }
+   ],
+   "zenvaId": "",
+   "bundles": []
+  }
+ ]
+}

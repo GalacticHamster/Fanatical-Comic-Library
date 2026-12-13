@@ -1,0 +1,78 @@
+{
+ "_id": "5f00000000000000000000c5",
+ "status": "COMPLETE",
+ "date": "2025-07-07T08:00:00.000Z",
+ "canBeRefunded": false,
+ "canBeRefundedReason": "synthetic",
+ "canConvertToGiftOrder": false,
+ "payment": {},
+ "report": {
+  "currencyCode": "USD"
+ },
+ "loc": {},
+ "items": [
+  {
+   "_id": "5f0000000000000000000058",
+   "name": "Synthetic Course",
+   "slug": "synthetic-course",
+   "type": "video",
+   "display_type": "video",
+   "status": "fulfilled",
+   "cover": "synthetic-cover.jpg",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "noKeyDelivery": true,
+   "serialExpiry": null,
+   "support_link": "",
+   "downloads": [
+    {
+     "_id": "5f0000000000000000000054",
+     "cover_type": null,
+     "cover_alt_text": null,
+     "carousel_type": null,
+     "files": [
+      {
+       "_id": "5f0000000000000000000053",
+       "format": "zip",
+       "path": "0ecae09908a4c2bcb16a013b5d1310be.synthetic_course_code.zip",
+       "md5": "0ecae09908a4c2bcb16a013b5d1310be",
+       "size": 4000000
+      }
+     ],
+     "name": "",
+     "is_group": false,
+     "is_sample": false
+    },
+    {
+     "_id": "5f0000000000000000000057",
+     "cover_type": null,
+     "cover_alt_text": null,
+     "carousel_type": null,
+     "files": [
+      {
+       "_id": "5f0000000000000000000055",
+       "format": "mp4",
+       "path": "209897ea2842a03d5c823811fc824148.synthetic_course_part_1.mp4",
+       "md5": "209897ea2842a03d5c823811fc824148",
+       "size": 700000000
+      },
+      {
+       "_id": "5f0000000000000000000056",
+       "format": "mp4",
+       "path": "cac4ba9d2ac8931b21b234ba833823c0.synthetic_course_part_2.mp4",
+       "md5": "cac4ba9d2ac8931b21b234ba833823c0",
+       "size": 720000000
+      }
+     ],
+     "name": "",
+     "is_group": true,
+     "is_sample": false
+    }
+   ],
+   "zenvaId": "",
+   "bundles": []
+  }
+ ]
+}

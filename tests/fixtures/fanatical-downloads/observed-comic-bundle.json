@@ -1,0 +1,198 @@
+{
+ "_id": "5f00000000000000000000a1",
+ "status": "COMPLETE",
+ "date": "2026-03-14T10:00:00.000Z",
+ "canBeRefunded": false,
+ "canBeRefundedReason": "synthetic",
+ "canConvertToGiftOrder": false,
+ "payment": {},
+ "report": {
+  "currencyCode": "USD"
+ },
+ "loc": {},
+ "items": [
+  {
+   "_id": "5f0000000000000000000010",
+   "name": "Synthetic Comic Bundle",
+   "slug": "synthetic-comic-bundle",
+   "type": "bundle",
+   "display_type": "comic-bundle",
+   "status": "fulfilled",
+   "cover": "synthetic-cover.jpg",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "serialExpiry": null,
+   "support_link": "",
+   "zenvaId": "",
+   "downloads": [],
+   "bundles": [
+    {
+     "games": [
+      {
+       "_id": "5f0000000000000000000003",
+       "name": "Synthetic Comic 1",
+       "slug": "synthetic-comic-1",
+       "type": "comic",
+       "display_type": "comic",
+       "status": "fulfilled",
+       "cover": "synthetic-cover.jpg",
+       "drm": {
+        "drm_free": true,
+        "steam": false
+       },
+       "noKeyDelivery": true,
+       "serialExpiry": null,
+       "support_link": "",
+       "downloads": [
+        {
+         "_id": "5f0000000000000000000002",
+         "cover_type": null,
+         "cover_alt_text": null,
+         "carousel_type": null,
+         "files": [
+          {
+           "_id": "5f0000000000000000000001",
+           "format": "pdf",
+           "path": "d89278ecb9c1c8daf3a79745d5667e44.synthetic_comic_1.pdf",
+           "md5": "d89278ecb9c1c8daf3a79745d5667e44",
+           "size": 41000000
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "_id": "5f0000000000000000000007",
+       "name": "Synthetic Comic 2",
+       "slug": "synthetic-comic-2",
+       "type": "comic",
+       "display_type": "comic",
+       "status": "fulfilled",
+       "cover": "synthetic-cover.jpg",
+       "drm": {
+        "drm_free": true,
+        "steam": false
+       },
+       "noKeyDelivery": true,
+       "serialExpiry": null,
+       "support_link": "",
+       "downloads": [
+        {
+         "_id": "5f0000000000000000000006",
+         "cover_type": null,
+         "cover_alt_text": null,
+         "carousel_type": null,
+         "files": [
+          {
+           "_id": "5f0000000000000000000004",
+           "format": "cbz",
+           "path": "e325edd8176ece6a11244a69b3551b78.synthetic_comic_2.cbz",
+           "md5": "e325edd8176ece6a11244a69b3551b78",
+           "size": 52000000
+          },
+          {
+           "_id": "5f0000000000000000000005",
+           "format": "pdf",
+           "path": "255ca51f0a5cad689521c3a9d8a5783f.synthetic_comic_2.pdf",
+           "md5": "255ca51f0a5cad689521c3a9d8a5783f",
+           "size": 48000000
+          }
+         ],
+         "name": "",
+         "is_group": false,
+         "is_sample": false
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "games": [
+      {
+       "_id": "5f000000000000000000000c",
+       "name": "Synthetic Comic 3",
+       "slug": "synthetic-comic-3",
+       "type": "comic",
+       "display_type": "comic",
+       "status": "fulfilled",
+       "cover": "synthetic-cover.jpg",
+       "drm": {
+        "drm_free": true,
+        "steam": false
+       },
+       "noKeyDelivery": true,
+       "serialExpiry": null,
+       "support_link": "",
+       "downloads": [
+        {
+         "_id": "5f000000000000000000000b",
+         "cover_type": null,
+         "cover_alt_text": null,
+         "carousel_type": null,
+         "files": [
+          {
+           "_id": "5f0000000000000000000008",
+           "format": "cbz",
+           "path": "bd0acd6364b5c5471fd418cd31c40a29.synthetic_comic_3.cbz",
+           "md5": "bd0acd6364b5c5471fd418cd31c40a29",
+           "size": 61000000
+          },
+          {
+           "_id": "5f0000000000000000000009",
+           "format": "epub",
+           "path": "6cb2ad57d814e06cdde8e3946189988f.synthetic_comic_3.epub",
+           "md5": "6cb2ad57d814e06cdde8e3946189988f",
+           "size": 30000000
+          },
+          {
+           "_id": "5f000000000000000000000a",
+           "format": "pdf",
+           "path": "82bf9119f0565e4072998be3cd28c015.synthetic_comic_3.pdf",
+           "md5": "82bf9119f0565e4072998be3cd28c015",
+           "size": 59000000
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "_id": "5f000000000000000000000f",
+       "name": "Synthetic Art Book",
+       "slug": "synthetic-art-book",
+       "type": "book",
+       "display_type": "comic",
+       "status": "fulfilled",
+       "cover": "synthetic-cover.jpg",
+       "drm": {
+        "drm_free": true,
+        "steam": false
+       },
+       "noKeyDelivery": true,
+       "serialExpiry": null,
+       "support_link": "",
+       "downloads": [
+        {
+         "_id": "5f000000000000000000000e",
+         "cover_type": null,
+         "cover_alt_text": null,
+         "carousel_type": null,
+         "files": [
+          {
+           "_id": "5f000000000000000000000d",
+           "format": "pdf",
+           "path": "589939c830cfbd340d2b9f454fd2dcb9.synthetic_art_book.pdf",
+           "md5": "589939c830cfbd340d2b9f454fd2dcb9",
+           "size": 120000000
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

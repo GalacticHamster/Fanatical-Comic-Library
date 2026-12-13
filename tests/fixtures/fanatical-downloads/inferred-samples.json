@@ -1,0 +1,78 @@
+{
+ "_id": "5f00000000000000000000c2",
+ "status": "COMPLETE",
+ "date": "2025-10-01T08:00:00.000Z",
+ "canBeRefunded": false,
+ "canBeRefundedReason": "synthetic",
+ "canConvertToGiftOrder": false,
+ "payment": {},
+ "report": {
+  "currencyCode": "USD"
+ },
+ "loc": {},
+ "items": [
+  {
+   "_id": "5f000000000000000000003b",
+   "name": "Synthetic Ebook With Sample",
+   "slug": "synthetic-ebook-with-sample",
+   "type": "book",
+   "display_type": "book",
+   "status": "fulfilled",
+   "cover": "synthetic-cover.jpg",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "noKeyDelivery": true,
+   "serialExpiry": null,
+   "support_link": "",
+   "downloads": [
+    {
+     "_id": "5f0000000000000000000037",
+     "cover_type": null,
+     "cover_alt_text": null,
+     "carousel_type": null,
+     "files": [
+      {
+       "_id": "5f0000000000000000000036",
+       "format": "pdf",
+       "path": "77db09472914642f124e8c69df79a244.synthetic_ebook_sample.pdf",
+       "md5": "77db09472914642f124e8c69df79a244",
+       "size": 500000
+      }
+     ],
+     "name": "Sample",
+     "is_group": false,
+     "is_sample": true
+    },
+    {
+     "_id": "5f000000000000000000003a",
+     "cover_type": null,
+     "cover_alt_text": null,
+     "carousel_type": null,
+     "files": [
+      {
+       "_id": "5f0000000000000000000038",
+       "format": "epub",
+       "path": "6f056764794020d96d15e0912016bad9.synthetic_ebook_full.epub",
+       "md5": "6f056764794020d96d15e0912016bad9",
+       "size": 3200000
+      },
+      {
+       "_id": "5f0000000000000000000039",
+       "format": "pdf",
+       "path": "5b7a9c85799aa8fc24b920246794335a.synthetic_ebook_full.pdf",
+       "md5": "5b7a9c85799aa8fc24b920246794335a",
+       "size": 8800000
+      }
+     ],
+     "name": "",
+     "is_group": false,
+     "is_sample": false
+    }
+   ],
+   "zenvaId": "",
+   "bundles": []
+  }
+ ]
+}

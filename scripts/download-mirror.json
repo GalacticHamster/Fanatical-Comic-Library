@@ -1,0 +1,277 @@
+{
+  "format": "fanatical-download-mirror",
+  "version": 1,
+  "description": "Download Manager modules and tests copied from Humble Library. Every difference from the pinned HB source is listed here with its reason. Check: node scripts/download-mirror.mjs",
+  "reference": {
+    "repository": "Humble Library (HB)",
+    "tag": "v1.2.0",
+    "commit": "55858d4c2ad7f6bf069b3fe71ee1ee287c2ff28c"
+  },
+  "files": [
+    {
+      "path": "src/download-store.js",
+      "source": "download-store.js",
+      "sourceSha256": "a11286c514342ff8e73c5ef3fd75d7e3f6e8356489aafc58956ca8f79f0f8786",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "src/download-paths.js",
+      "source": "download-paths.js",
+      "sourceSha256": "49bf98814a4e6bf7636fcb0a5f9be9bf13cef42888b76993529e9e560f5d6139",
+      "differences": [
+        {
+          "reason": "Fanatical sells music and sound effects; they get their own content-type folder instead of Other.",
+          "from": "const TYPE_FOLDERS = { book: 'Books', comic: 'Comics', audiobook: 'Audiobooks', video: 'Video',",
+          "to": "const TYPE_FOLDERS = { book: 'Books', comic: 'Comics', audiobook: 'Audiobooks', audio: 'Audio', video: 'Video',"
+        }
+      ]
+    },
+    {
+      "path": "src/download-core.js",
+      "source": "download-core.js",
+      "sourceSha256": "1470999176acffc3410558200ca3d01cc340090418aa7ae5f76bad6725d5183d",
+      "differences": [
+        {
+          "reason": "Fanatical audio products (music, sound effects) are a content type of their own.",
+          "from": "const CONTENT_TYPES = new Set(['book', 'comic', 'audiobook', 'video', 'software', 'game', 'unknown']);",
+          "to": "const CONTENT_TYPES = new Set(['book', 'comic', 'audiobook', 'audio', 'video', 'software', 'game', 'unknown']);"
+        },
+        {
+          "reason": "Provider archives that repackage an item's editions (Fanatical \"All\" ZIPs) are marked; the flag is kept only when set.",
+          "from": "expectedSize: int(raw.expectedSize), checksums: {}, supplemental: raw.supplemental === true,",
+          "to": "expectedSize: int(raw.expectedSize), checksums: {}, supplemental: raw.supplemental === true, ...(raw.aggregate === true ? { aggregate: true } : {}),"
+        },
+        {
+          "reason": "Audio uses HB's audiobook format order, so redundant formats of one track or pack are not all downloaded.",
+          "from": "      audiobook: Object.freeze(['mp3', 'm4b', 'm4a', 'flac', 'ogg', 'wav', 'zip'])\n    }),",
+          "to": "      audiobook: Object.freeze(['mp3', 'm4b', 'm4a', 'flac', 'ogg', 'wav', 'zip']),\n      audio: Object.freeze(['mp3', 'm4b', 'm4a', 'flac', 'ogg', 'wav', 'zip'])\n    }),"
+        },
+        {
+          "reason": "Audio editions are the audiobook edition formats.",
+          "from": "    audiobook: new Set(['mp3', 'm4b', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wav', 'zip'])\n  });",
+          "to": "    audiobook: new Set(['mp3', 'm4b', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wav', 'zip']),\n    audio: new Set(['mp3', 'm4b', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wav', 'zip'])\n  });"
+        },
+        {
+          "reason": "Archives are off by default; a plan that lists every selectable file sets aggregates.",
+          "from": "    p.supplemental = p.supplemental !== false; p.redownload = p.redownload === true;",
+          "to": "    p.supplemental = p.supplemental !== false; p.redownload = p.redownload === true; p.aggregates = p.aggregates === true;"
+        },
+        {
+          "reason": "Archives never take part in format rules or count as companions.",
+          "from": "    const main = files.filter(f => !f.supplemental), extra = files.filter(f => f.supplemental);",
+          "to": "    // Provider archives that repackage an item's editions are planned only when chosen: never by a\n    // format rule, never as a companion file.\n    const archives = files.filter(f => f.aggregate); files = files.filter(f => !f.aggregate);\n    const main = files.filter(f => !f.supplemental), extra = files.filter(f => f.supplemental);"
+        },
+        {
+          "reason": "Archives are added after format choice, excluded unless the policy selects them.",
+          "from": "    if ([...perFormat.values()].some(n => n > 1)) notes.push('multiple-files-same-format');",
+          "to": "    if ([...perFormat.values()].some(n => n > 1)) notes.push('multiple-files-same-format');\n    for (const f of archives) (policy.aggregates ? chosen : excluded).push(policy.aggregates ? f : { file: f, reason: 'aggregate-not-selected' });"
+        },
+        {
+          "reason": "Fanatical has a fixed link endpoint, so no download method is located; this stage is not reported by the Fanatical adapter.",
+          "from": "'Humble’s download method is being located: ' + p.done + ' of ' + p.total + ' scripts checked. This can take about a minute.'",
+          "to": "'Preparing the download request: ' + p.done + ' of ' + p.total + ' steps done.'"
+        },
+        {
+          "reason": "Provider name.",
+          "from": "'Checking the purchase with Humble before requesting its download link.'",
+          "to": "'Checking the order with Fanatical before requesting its download link.'"
+        },
+        {
+          "reason": "Provider name.",
+          "from": "'Requesting the download link from Humble.' : 'Getting download links from Humble.'",
+          "to": "'Requesting the download link from Fanatical.' : 'Getting download links from Fanatical.'"
+        },
+        {
+          "reason": "FAN waits for its purchase scan, the equivalent of the Humble Library sync.",
+          "count": 2,
+          "from": "'Waiting for the Humble Library sync to finish. Downloads will continue automatically.'",
+          "to": "'Waiting for the Fanatical purchase scan to finish. Downloads will continue automatically.'"
+        }
+      ]
+    },
+    {
+      "path": "src/download-discovery.js",
+      "source": "download-discovery.js",
+      "sourceSha256": "fac98633bea22e1e48a7f583f021c7cc26c60af9e0100a6c8225552c0091e499",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "src/download-hash.js",
+      "source": "download-hash.js",
+      "sourceSha256": "b075e35aa7ae4e8527d811e6caa22c8c91b1c8766e468d50ed47ad1fd4abd811",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "src/download-verify-worker.js",
+      "source": "download-verify-worker.js",
+      "sourceSha256": "9d0983d93d2565aa179d7819409687efb44b9ffcd067c20895a3123d1f95bf45",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "src/download-backup.js",
+      "source": "download-backup.js",
+      "sourceSha256": "289d50af9bd7fae6e5b31e75165a8822a0137ef41434c27aa7664cc4c6441698",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "src/download-backup-access.js",
+      "source": "download-backup-access.js",
+      "sourceSha256": "08aa4a1e592307666ac5e786e3fb0df3d11293e3a5707fd955ff45bb4e713a39",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "src/download-history.js",
+      "source": "download-history.js",
+      "sourceSha256": "5d6de255f2d9c55d8a9795e0d45ed2ffaeb43b300795deadbaac2085b3d03d06",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-fixture.mjs",
+      "source": "tests/download-fixture.mjs",
+      "sourceSha256": "0d37279dcfde66dc536cf0c4ce479386ae78e97ce815426cb2e412c14652ac9c",
+      "differences": [
+        {
+          "reason": "FAN keeps extension sources in src/, so tests load the copied modules from there.",
+          "from": "new URL('../' + file, import.meta.url)",
+          "to": "new URL((file.startsWith('tests/') ? '../' : '../src/') + file, import.meta.url)"
+        }
+      ]
+    },
+    {
+      "path": "tests/download-store-contract.js",
+      "source": "tests/download-store-contract.js",
+      "sourceSha256": "bfbf6f29823c563d17a751f9feddb43ae6bea8293c9d394506980f972d579dc2",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-purchase-fixture.mjs",
+      "source": "tests/download-purchase-fixture.mjs",
+      "sourceSha256": "0841a6cfd0566572d235f4cde2e67243e53fa7009b5e37a2017e4753364dd1ba",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-store.test.mjs",
+      "source": "tests/download-store.test.mjs",
+      "sourceSha256": "0e97f66acf53e9bf18fb564032364127a1db088d939485758a2b1aa84b83ed1b",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-core.test.mjs",
+      "source": "tests/download-core.test.mjs",
+      "sourceSha256": "bc9dce23f8d183c925a23942743fdbdcb59a7300d1f9744a37e173c5b7f99987",
+      "differences": [
+        {
+          "reason": "FAN keeps extension sources in src/, so tests load the copied modules from there.",
+          "count": 2,
+          "from": "new URL('../download-core.js', import.meta.url)",
+          "to": "new URL('../src/download-core.js', import.meta.url)"
+        },
+        {
+          "reason": "HB's inert-hook check concerns its Humble adapter; the Fanatical adapter brings its own.",
+          "from": "test('release source keeps test-only hooks inert', () => {\n  const humble = fs.readFileSync(new URL('../download-humble.js', import.meta.url), 'utf8');\n  assert.equal(humble.split('const TEST_ORIGINS = Object.freeze([]);').length, 2);\n});\n",
+          "to": "// HB's inert-hook check for its Humble adapter does not apply; the Fanatical adapter adds its own.\n"
+        }
+      ]
+    },
+    {
+      "path": "tests/download-paths.test.mjs",
+      "source": "tests/download-paths.test.mjs",
+      "sourceSha256": "cde2ce07bec81948818c7dcdc257eb9f2e795d1dbb67e163aa0835b3a7c8bbc8",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-discovery.test.mjs",
+      "source": "tests/download-discovery.test.mjs",
+      "sourceSha256": "3cdfe41be4a5c1bb9e606429b2e1780e0216669b7510cf3c6552fa010cab0027",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-hash.test.mjs",
+      "source": "tests/download-hash.test.mjs",
+      "sourceSha256": "175e37097795ddea5a44c81790a215b4af5de251a7281353a3cce56f1d6b0219",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-hash-differential.test.mjs",
+      "source": "tests/download-hash-differential.test.mjs",
+      "sourceSha256": "883e8dbdaaa921564037e9feddd2e16d3b093154a2c1d9ba4a26e4b588879dc3",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-history.test.mjs",
+      "source": "tests/download-history.test.mjs",
+      "sourceSha256": "815a63b4242558fbe958839bfb3222a47af4a5630f60a129317f2be0a4f1ea15",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-backup.test.mjs",
+      "source": "tests/download-backup.test.mjs",
+      "sourceSha256": "7a98ffe96d43841802ef1d623be985bc365ce51fe2e8370d1f51d7e1cb91451d",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-backup-scope.test.mjs",
+      "source": "tests/download-backup-scope.test.mjs",
+      "sourceSha256": "4f3692d29d984f429159d60fdc0b6b98a2b31cfa234ca7cd55bd663d59ee67d7",
+      "differences": [
+        {
+          "reason": "FAN keeps extension sources in src/, so tests load the copied modules from there.",
+          "from": "new URL('../' + file, import.meta.url)",
+          "to": "new URL('../src/' + file, import.meta.url)"
+        },
+        {
+          "reason": "FAN keeps extension sources in src/, so tests load the copied modules from there.",
+          "from": "new URL('../download-backup.js', import.meta.url)",
+          "to": "new URL('../src/download-backup.js', import.meta.url)"
+        }
+      ]
+    },
+    {
+      "path": "tests/download-backup-controls.test.mjs",
+      "source": "tests/download-backup-controls.test.mjs",
+      "sourceSha256": "c68e740bf1615e5a5b7ff408d31cd6dafea3c12a4e0033d64663c3137b0ba17f",
+      "differences": [
+        {
+          "reason": "FAN keeps extension sources in src/, so tests load the copied modules from there.",
+          "from": "new URL('../' + module, import.meta.url)",
+          "to": "new URL('../src/' + module, import.meta.url)"
+        }
+      ]
+    },
+    {
+      "path": "tests/download-incremental.test.mjs",
+      "source": "tests/download-incremental.test.mjs",
+      "sourceSha256": "34d2aa39ed4c3848af93e31053979b9cfc9d74500bfedbb4c701a373cea2e5aa",
+      "note": "Copied unchanged from HB v1.2.0."
+    },
+    {
+      "path": "tests/download-verify-worker.test.mjs",
+      "source": "tests/download-verify-worker.test.mjs",
+      "sourceSha256": "f2e8ffc32e3096770b0d3b9ef4e527dbbd000fdf01720f410ab29bee27207c56",
+      "differences": [
+        {
+          "reason": "FAN keeps extension sources in src/, so tests load the copied modules from there.",
+          "from": "new URL('../' + name, import.meta.url)",
+          "to": "new URL('../src/' + name, import.meta.url)"
+        }
+      ]
+    },
+    {
+      "path": "tests/download-store-browser.mjs",
+      "source": "tests/download-store-browser.mjs",
+      "sourceSha256": "0d24da93879f6c0b6e2f7447a004a3d1c09797773492f2f563fb7e544206bb5a",
+      "differences": [
+        {
+          "reason": "FAN keeps extension sources in src/, so tests load the copied modules from there. The storage benchmark (--perf) measures HB legacy-store migration, which FAN does not have.",
+          "from": "const FILES = {'/download-store.js': 'download-store.js', '/download-paths.js': 'download-paths.js', '/download-core.js': 'download-core.js', '/download-migrate.js': 'download-migrate.js', '/contract.js': 'tests/download-store-contract.js', '/bench.js': 'tests/download-store-bench.js'};",
+          "to": "const FILES = {'/download-store.js': 'src/download-store.js', '/contract.js': 'tests/download-store-contract.js'};"
+        },
+        {
+          "reason": "No --perf benchmark in FAN (see above).",
+          "from": "perf = process.argv.includes('--perf');",
+          "to": "perf = false;"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+ "format": "fanatical-download-fixtures",
+ "version": 1,
+ "description": "Synthetic Fanatical order data for Download Manager tests. No real identifiers, names, links, checksums or keys.",
+ "evidence": {
+  "observed-shape": "Field structure observed read-only on a real account on 2026-12-13 (3 orders, 251 files); all values synthetic.",
+  "synthetic-scenario": "Observed structure arranged into a situation not observed (for example identifier reuse across orders).",
+  "code-inferred": "Fields and roles read from Fanatical's order-page JavaScript; not observed in provider data.",
+  "synthetic-anomaly": "Defensive cases never observed in provider data."
+ },
+ "fixtures": [
+  {
+   "file": "observed-comic-bundle.json",
+   "evidence": "observed-shape",
+   "basis": "Order detail structure observed on 2026-12-13 (3 comic bundles, 155 products). Values are synthetic.",
+   "covers": [
+    "comic-bundle",
+    "pdf-only",
+    "cbz-pdf",
+    "cbz-epub-pdf",
+    "book-typed-comic",
+    "download-entry-flags"
+   ]
+  },
+  {
+   "file": "observed-direct-ebooks.json",
+   "evidence": "observed-shape",
+   "basis": "Directly bought ebooks as observed (14 items); one observed entry held two files in each of two formats. Values are synthetic.",
+   "covers": [
+    "direct-product",
+    "epub-pdf",
+    "multiple-files-same-format"
+   ]
+  },
+  {
+   "file": "observed-steam-games.json",
+   "evidence": "observed-shape",
+   "basis": "Steam key products as observed (11 items): empty downloads, no key field before reveal. Values are synthetic.",
+   "covers": [
+    "key-product-no-downloads"
+   ]
+  },
+  {
+   "file": "observed-orders-list.json",
+   "evidence": "observed-shape",
+   "basis": "GET /api/user/orders summary structure as observed: names only, no product identifiers or types.",
+   "covers": [
+    "orders-list"
+   ]
+  },
+  {
+   "file": "scenario-repeat-bundle-x-first.json",
+   "evidence": "synthetic-scenario",
+   "basis": "Observed shape. Whether Fanatical reuses file IDs across orders is not observed; this models reuse.",
+   "covers": [
+    "repeated-file-ids-across-purchases",
+    "identical-bundle-repeat"
+   ]
+  },
+  {
+   "file": "scenario-repeat-bundle-x-second.json",
+   "evidence": "synthetic-scenario",
+   "basis": "The same bundle bought again with identical contents and identifiers.",
+   "covers": [
+    "repeated-file-ids-across-purchases",
+    "identical-bundle-repeat"
+   ]
+  },
+  {
+   "file": "scenario-repeat-in-bundle-y.json",
+   "evidence": "synthetic-scenario",
+   "basis": "The same product (same product, download and file IDs) inside a different bundle.",
+   "covers": [
+    "repeated-file-ids-across-purchases",
+    "same-title-different-bundle"
+   ]
+  },
+  {
+   "file": "inferred-comic-editions-archive.json",
+   "evidence": "code-inferred",
+   "basis": "Named edition entries and an is_group \"All\" archive per format, as rendered by the order page. Not observed.",
+   "covers": [
+    "multiple-editions",
+    "aggregate-archive"
+   ]
+  },
+  {
+   "file": "inferred-samples.json",
+   "evidence": "code-inferred",
+   "basis": "is_sample entries, which the order page never offers for download. Not observed.",
+   "covers": [
+    "samples"
+   ]
+  },
+  {
+   "file": "inferred-key-product-extras.json",
+   "evidence": "code-inferred",
+   "basis": "A key product whose downloads the order page shows as \"Extras\" once a key is present. Whether extras are listed before a key is revealed is unknown. The key value is a placeholder.",
+   "covers": [
+    "supplements",
+    "key-product-extras"
+   ]
+  },
+  {
+   "file": "inferred-audio.json",
+   "evidence": "code-inferred",
+   "basis": "Audio delivered as ZIP archives; the order page labels them MP3, WAV (or WMA for \"SFX Pack\" products) from the file path. Not observed.",
+   "covers": [
+    "audio-container-format",
+    "ambiguous-audio-archive",
+    "audiobook"
+   ]
+  },
+  {
+   "file": "inferred-video.json",
+   "evidence": "code-inferred",
+   "basis": "Video products: the order page labels ordinary entries \"Code Files\" and is_group entries \"Videos\". Not observed.",
+   "covers": [
+    "video-group-primary",
+    "video-code-files"
+   ]
+  },
+  {
+   "file": "inferred-refunded.json",
+   "evidence": "code-inferred",
+   "basis": "A refunded product, which the order page shows as removed. Whether downloads are still listed is unknown.",
+   "covers": [
+    "refunded"
+   ]
+  },
+  {
+   "file": "synthetic-metadata-anomalies.json",
+   "evidence": "synthetic-anomaly",
+   "basis": "Defensive cases. The observed files all had valid metadata; these are not provider observations.",
+   "covers": [
+    "missing-checksum",
+    "malformed-checksum",
+    "missing-size",
+    "empty-file",
+    "missing-format",
+    "unprefixed-path",
+    "path-with-directory",
+    "unknown-format"
+   ]
+  },
+  {
+   "file": "synthetic-version-before.json",
+   "evidence": "synthetic-anomaly",
+   "basis": "An order as first read. Fanatical publishes no version field; a version is inferred from MD5, size and name.",
+   "covers": [
+    "provider-version-change"
+   ]
+  },
+  {
+   "file": "synthetic-version-after.json",
+   "evidence": "synthetic-anomaly",
+   "basis": "The same order read later: one file re-uploaded (MD5 and size changed), one renamed, one gained an MD5, one removed, one added.",
+   "covers": [
+    "provider-version-change",
+    "file-removed-at-provider",
+    "file-newly-listed"
+   ]
+  }
+ ]
+}

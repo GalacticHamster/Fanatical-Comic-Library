@@ -1,0 +1,131 @@
+{
+ "_id": "5f00000000000000000000c1",
+ "status": "COMPLETE",
+ "date": "2025-11-05T08:00:00.000Z",
+ "canBeRefunded": false,
+ "canBeRefundedReason": "synthetic",
+ "canConvertToGiftOrder": false,
+ "payment": {},
+ "report": {
+  "currencyCode": "USD"
+ },
+ "loc": {},
+ "items": [
+  {
+   "_id": "5f0000000000000000000035",
+   "name": "Synthetic Series Bundle",
+   "slug": "synthetic-series-bundle",
+   "type": "bundle",
+   "display_type": "comic-bundle",
+   "status": "fulfilled",
+   "cover": "synthetic-cover.jpg",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "serialExpiry": null,
+   "support_link": "",
+   "zenvaId": "",
+   "downloads": [],
+   "bundles": [
+    {
+     "games": [
+      {
+       "_id": "5f0000000000000000000034",
+       "name": "Synthetic Series",
+       "slug": "synthetic-series",
+       "type": "comic",
+       "display_type": "comic",
+       "status": "fulfilled",
+       "cover": "synthetic-cover.jpg",
+       "drm": {
+        "drm_free": true,
+        "steam": false
+       },
+       "noKeyDelivery": true,
+       "serialExpiry": null,
+       "support_link": "",
+       "downloads": [
+        {
+         "_id": "5f000000000000000000002d",
+         "cover_type": null,
+         "cover_alt_text": null,
+         "carousel_type": null,
+         "files": [
+          {
+           "_id": "5f000000000000000000002b",
+           "format": "cbz",
+           "path": "6b55ca6c913b46995f6d2e6bf03d1c24.synthetic_series_issue_1.cbz",
+           "md5": "6b55ca6c913b46995f6d2e6bf03d1c24",
+           "size": 25000000
+          },
+          {
+           "_id": "5f000000000000000000002c",
+           "format": "pdf",
+           "path": "3631267fb483ce58fa0bc15c59961d82.synthetic_series_issue_1.pdf",
+           "md5": "3631267fb483ce58fa0bc15c59961d82",
+           "size": 27000000
+          }
+         ],
+         "name": "Issue 1",
+         "is_group": false,
+         "is_sample": false
+        },
+        {
+         "_id": "5f0000000000000000000030",
+         "cover_type": null,
+         "cover_alt_text": null,
+         "carousel_type": null,
+         "files": [
+          {
+           "_id": "5f000000000000000000002e",
+           "format": "cbz",
+           "path": "ebba3dee1592c95fe883ac7e1fbeb638.synthetic_series_issue_2.cbz",
+           "md5": "ebba3dee1592c95fe883ac7e1fbeb638",
+           "size": 26000000
+          },
+          {
+           "_id": "5f000000000000000000002f",
+           "format": "pdf",
+           "path": "a2eb5b811e5f8576130cabd709474162.synthetic_series_issue_2.pdf",
+           "md5": "a2eb5b811e5f8576130cabd709474162",
+           "size": 28000000
+          }
+         ],
+         "name": "Issue 2",
+         "is_group": false,
+         "is_sample": false
+        },
+        {
+         "_id": "5f0000000000000000000033",
+         "cover_type": null,
+         "cover_alt_text": null,
+         "carousel_type": null,
+         "files": [
+          {
+           "_id": "5f0000000000000000000031",
+           "format": "zip",
+           "path": "6f1044c4eed105619f3fac17ef4663cc.synthetic_series_all_issues_cbz.zip",
+           "md5": "6f1044c4eed105619f3fac17ef4663cc",
+           "size": 51000000
+          },
+          {
+           "_id": "5f0000000000000000000032",
+           "format": "zip",
+           "path": "80def8a293081c2f3be0f450372d9640.synthetic_series_all_issues_pdf.zip",
+           "md5": "80def8a293081c2f3be0f450372d9640",
+           "size": 55000000
+          }
+         ],
+         "name": "",
+         "is_group": true,
+         "is_sample": false
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

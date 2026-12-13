@@ -1,0 +1,96 @@
+{
+ "_id": "5f00000000000000000000d1",
+ "status": "COMPLETE",
+ "date": "2026-07-01T08:00:00.000Z",
+ "canBeRefunded": false,
+ "canBeRefundedReason": "synthetic",
+ "canConvertToGiftOrder": false,
+ "payment": {},
+ "report": {
+  "currencyCode": "USD"
+ },
+ "loc": {},
+ "items": [
+  {
+   "_id": "5f0000000000000000000065",
+   "name": "Synthetic Anomalies",
+   "slug": "synthetic-anomalies",
+   "type": "book",
+   "display_type": "book",
+   "status": "fulfilled",
+   "cover": "synthetic-cover.jpg",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "noKeyDelivery": true,
+   "serialExpiry": null,
+   "support_link": "",
+   "downloads": [
+    {
+     "_id": "5f0000000000000000000064",
+     "cover_type": null,
+     "cover_alt_text": null,
+     "carousel_type": null,
+     "files": [
+      {
+       "_id": "5f000000000000000000005c",
+       "format": "pdf",
+       "path": "no_checksum.pdf",
+       "size": 1000
+      },
+      {
+       "_id": "5f000000000000000000005d",
+       "format": "pdf",
+       "path": "bad_checksum.pdf",
+       "md5": "not-a-checksum",
+       "size": 1001
+      },
+      {
+       "_id": "5f000000000000000000005e",
+       "format": "epub",
+       "path": "1404bb52a58f09a78e7014524ed1558a.no_size.epub",
+       "md5": "1404bb52a58f09a78e7014524ed1558a"
+      },
+      {
+       "_id": "5f000000000000000000005f",
+       "format": "epub",
+       "path": "ac372706582365b847881c494875e0bd.empty.epub",
+       "md5": "ac372706582365b847881c494875e0bd",
+       "size": 0
+      },
+      {
+       "_id": "5f0000000000000000000060",
+       "path": "93ae573212205582cf67dd8309179692.no_format.pdf",
+       "md5": "93ae573212205582cf67dd8309179692",
+       "size": 1002
+      },
+      {
+       "_id": "5f0000000000000000000061",
+       "format": "pdf",
+       "path": "unprefixed.pdf",
+       "md5": "7e8f00fe57c154186de59463f53dacc7",
+       "size": 1003
+      },
+      {
+       "_id": "5f0000000000000000000062",
+       "format": "pdf",
+       "path": "folder/nested.pdf",
+       "md5": "4071358c0935efe57d555d21614f1a33",
+       "size": 1004
+      },
+      {
+       "_id": "5f0000000000000000000063",
+       "format": "mobi",
+       "path": "b04c6ddc6947bd50956a725748318458.synthetic_kindle.mobi",
+       "md5": "b04c6ddc6947bd50956a725748318458",
+       "size": 1005
+      }
+     ]
+    }
+   ],
+   "zenvaId": "",
+   "bundles": []
+  }
+ ]
+}

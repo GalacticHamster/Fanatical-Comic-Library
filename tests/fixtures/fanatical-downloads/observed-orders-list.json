@@ -1,0 +1,57 @@
+[
+ {
+  "_id": "5f00000000000000000000a1",
+  "status": "COMPLETE",
+  "date": "2026-03-14T10:00:00.000Z",
+  "isGiftSender": false,
+  "hideForGiftRecipient": false,
+  "items": [
+   {
+    "name": "Synthetic Comic Bundle",
+    "bundles": [
+     {
+      "games": [
+       {
+        "name": "Synthetic Comic 1"
+       },
+       {
+        "name": "Synthetic Comic 2"
+       }
+      ]
+     },
+     {
+      "games": [
+       {
+        "name": "Synthetic Comic 3"
+       },
+       {
+        "name": "Synthetic Art Book"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "_id": "5f00000000000000000000a2",
+  "status": "COMPLETE",
+  "date": "2026-05-02T09:30:00.000Z",
+  "isGiftSender": false,
+  "hideForGiftRecipient": false,
+  "items": [
+   {
+    "name": "Synthetic Ebook A",
+    "bundles": []
+   },
+   {
+    "name": "Synthetic Ebook B",
+    "bundles": []
+   },
+   {
+    "name": "Synthetic Two-Volume Ebook",
+    "bundles": []
+   }
+  ]
+ }
+]

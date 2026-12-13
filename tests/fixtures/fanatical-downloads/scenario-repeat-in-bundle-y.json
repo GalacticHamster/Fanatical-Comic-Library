@@ -1,0 +1,111 @@
+{
+ "_id": "5f00000000000000000000b4",
+ "status": "COMPLETE",
+ "date": "2026-04-01T12:00:00.000Z",
+ "canBeRefunded": false,
+ "canBeRefundedReason": "synthetic",
+ "canConvertToGiftOrder": false,
+ "payment": {},
+ "report": {
+  "currencyCode": "USD"
+ },
+ "loc": {},
+ "items": [
+  {
+   "_id": "5f00000000000000000000b5",
+   "name": "Synthetic Bundle Y",
+   "slug": "synthetic-bundle-y",
+   "type": "bundle",
+   "display_type": "comic-bundle",
+   "status": "fulfilled",
+   "cover": "synthetic-cover.jpg",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "serialExpiry": null,
+   "support_link": "",
+   "zenvaId": "",
+   "downloads": [],
+   "bundles": [
+    {
+     "games": [
+      {
+       "_id": "5f0000000000000000000024",
+       "name": "Synthetic Shared Comic",
+       "slug": "synthetic-shared-comic",
+       "type": "comic",
+       "display_type": "comic",
+       "status": "fulfilled",
+       "cover": "synthetic-cover.jpg",
+       "drm": {
+        "drm_free": true,
+        "steam": false
+       },
+       "noKeyDelivery": true,
+       "serialExpiry": null,
+       "support_link": "",
+       "downloads": [
+        {
+         "_id": "5f0000000000000000000023",
+         "cover_type": null,
+         "cover_alt_text": null,
+         "carousel_type": null,
+         "files": [
+          {
+           "_id": "5f0000000000000000000021",
+           "format": "cbz",
+           "path": "b6a499fa6503c0b14286268e54bdc634.synthetic_shared_comic.cbz",
+           "md5": "b6a499fa6503c0b14286268e54bdc634",
+           "size": 33000000
+          },
+          {
+           "_id": "5f0000000000000000000022",
+           "format": "pdf",
+           "path": "499d7bc82da280cfcd7383b922354dcc.synthetic_shared_comic.pdf",
+           "md5": "499d7bc82da280cfcd7383b922354dcc",
+           "size": 35000000
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "_id": "5f000000000000000000002a",
+       "name": "Synthetic Bundle Y Only",
+       "slug": "synthetic-bundle-y-only",
+       "type": "comic",
+       "display_type": "comic",
+       "status": "fulfilled",
+       "cover": "synthetic-cover.jpg",
+       "drm": {
+        "drm_free": true,
+        "steam": false
+       },
+       "noKeyDelivery": true,
+       "serialExpiry": null,
+       "support_link": "",
+       "downloads": [
+        {
+         "_id": "5f0000000000000000000029",
+         "cover_type": null,
+         "cover_alt_text": null,
+         "carousel_type": null,
+         "files": [
+          {
+           "_id": "5f0000000000000000000028",
+           "format": "pdf",
+           "path": "d851d1ad01835c7092890aa6e0c7bed8.synthetic_bundle_y_only.pdf",
+           "md5": "d851d1ad01835c7092890aa6e0c7bed8",
+           "size": 21000000
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

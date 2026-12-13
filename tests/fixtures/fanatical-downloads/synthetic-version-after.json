@@ -1,0 +1,71 @@
+{
+ "_id": "5f00000000000000000000e1",
+ "status": "COMPLETE",
+ "date": "2026-02-02T08:00:00.000Z",
+ "canBeRefunded": false,
+ "canBeRefundedReason": "synthetic",
+ "canConvertToGiftOrder": false,
+ "payment": {},
+ "report": {
+  "currencyCode": "USD"
+ },
+ "loc": {},
+ "items": [
+  {
+   "_id": "5f000000000000000000006b",
+   "name": "Synthetic Versioned Ebook",
+   "slug": "synthetic-versioned-ebook",
+   "type": "book",
+   "display_type": "book",
+   "status": "fulfilled",
+   "cover": "synthetic-cover.jpg",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "noKeyDelivery": true,
+   "serialExpiry": null,
+   "support_link": "",
+   "downloads": [
+    {
+     "_id": "5f000000000000000000006a",
+     "cover_type": null,
+     "cover_alt_text": null,
+     "carousel_type": null,
+     "files": [
+      {
+       "_id": "5f0000000000000000000066",
+       "format": "pdf",
+       "path": "07613cda0544a54dc3dc10e0f9dc3b9c.versioned.pdf",
+       "md5": "07613cda0544a54dc3dc10e0f9dc3b9c",
+       "size": 5100000
+      },
+      {
+       "_id": "5f0000000000000000000067",
+       "format": "epub",
+       "path": "096ff8d13ca1bba16006e3f711d05801.versioned_2nd_edition.epub",
+       "md5": "096ff8d13ca1bba16006e3f711d05801",
+       "size": 2000000
+      },
+      {
+       "_id": "5f0000000000000000000068",
+       "format": "pdf",
+       "path": "dd540dbfc53050ba4b79d43c7e8b1018.versioned_extra.pdf",
+       "size": 1500000,
+       "md5": "dd540dbfc53050ba4b79d43c7e8b1018"
+      },
+      {
+       "_id": "5f000000000000000000006c",
+       "format": "epub",
+       "path": "77d4a38ff02519eea502bdabc98ba149.versioned_new_chapter.epub",
+       "md5": "77d4a38ff02519eea502bdabc98ba149",
+       "size": 700000
+      }
+     ]
+    }
+   ],
+   "zenvaId": "",
+   "bundles": []
+  }
+ ]
+}

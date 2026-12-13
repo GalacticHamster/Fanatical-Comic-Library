@@ -9,5 +9,13 @@ src/theme.css text eol=lf
 src/theme-app.css text eol=lf
 src/theme-overlays.css text eol=lf
 
+# Download Manager modules and tests copied from Humble Library (scripts/download-mirror.json),
+# and the synthetic fixtures beside them.
+src/download-*.js text eol=lf
+tests/download-*.mjs text eol=lf
+tests/download-*.js text eol=lf
+tests/fixtures/fanatical-downloads/*.json text eol=lf
+scripts/download-mirror.json text eol=lf
+
 # Git hook scripts must retain shell-compatible line endings.
 .githooks/pre-commit text eol=lf
