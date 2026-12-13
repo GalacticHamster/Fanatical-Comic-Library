@@ -1449,3 +1449,26 @@ test('a checked order containing only an excluded gift no longer invalidates the
   assert(run.stored.fanaticalScannedOrderFingerprints.includes(fingerprint(gift._id)),'the gift-only order is checked');
   assert(!run.stored.fanaticalLibraryItems.some(i=>i.sourceItemId==='gift-only-parent'),'the gift is not owned');
 });
+
+test('Fanatical pages change only their display settings; the trusted companion ID is set only from extension pages', async()=>{
+  const run=harness(),options='chrome-extension://'+'a'.repeat(32)+'/src/options.html',bundle='https://www.fanatical.com/en/bundle/synthetic',other='b'.repeat(32);
+  // A page cannot make another installed extension the trusted companion, alone or mixed with a display setting.
+  for(const url of [bundle,'https://www.fanatical.com/en/orders']){
+    for(const updates of [{galacticLibraryExtensionId:other},{fanaticalShowNewItemsOnly:true,galacticLibraryExtensionId:other},{fanaticalShowDiagnostics:true},{galacticHamsterAppearance:{}},{},null,[]]){
+      const reply=await run.store('patch',[updates],url);
+      assert.equal(reply.ok,false,JSON.stringify(updates));assert.equal(reply.error,'Untrusted storage request.');
+    }
+    assert.equal((await run.store('unlink',[],url)).ok,false);
+  }
+  assert.equal(run.stored.galacticLibraryExtensionId,undefined);assert.equal(run.stored.fanaticalShowDiagnostics,undefined);
+  // The settings content scripts save still work from a Fanatical page.
+  for(const updates of [{fanaticalShowNewItemsOnly:true},{fanaticalCatalogueFilters:{}},{fanaticalSummaryPreferences:{minimized:true}}])
+    assert.equal((await run.store('patch',[updates],bundle)).ok,true,JSON.stringify(updates));
+  assert.equal(run.stored.fanaticalShowNewItemsOnly,true);
+  // Pairing from Options keeps working: an extension page sets and removes the companion ID.
+  assert.equal((await run.store('patch',[{galacticLibraryExtensionId:other,fanaticalShowDiagnostics:true}],options)).ok,true);
+  assert.equal(run.stored.galacticLibraryExtensionId,other);assert.equal(run.stored.fanaticalShowDiagnostics,true);
+  assert.equal((await run.store('unlink',[],options)).ok,true);assert.equal(run.stored.galacticLibraryExtensionId,undefined);
+  // Another extension cannot use the extension-page route.
+  assert.equal((await run.store('patch',[{galacticLibraryExtensionId:other}],options,other)).ok,false);
+});

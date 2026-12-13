@@ -39,6 +39,8 @@ const ordersPathRe=/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?orders\/?$/iu;
 const parseUrl=raw=>{try{return typeof raw==='string'&&raw?new URL(raw):null;}catch{return null;}};
 const isFanaticalUrl=raw=>{const parsed=parseUrl(raw);return Boolean(parsed&&parsed.origin===fanaticalOrigin&&!parsed.username&&!parsed.password);};
 const isOrdersUrl=raw=>{const parsed=parseUrl(raw);return Boolean(isFanaticalUrl(raw)&&ordersPathRe.test(parsed.pathname));};
+// Settings a Fanatical page's own content script saves (catalogue filters, summary panel, new-only view).
+const FANATICAL_PAGE_SETTINGS=Object.freeze(['fanaticalCatalogueFilters','fanaticalSummaryPreferences','fanaticalShowNewItemsOnly']);
 const isOrdersSender=sender=>sender?.id===chrome.runtime.id&&sender?.frameId===0&&Number.isInteger(sender?.tab?.id)&&isFanaticalUrl(sender?.url)&&isOrdersUrl(sender?.tab?.url);
 
 async function activeFanaticalTab() {
@@ -365,7 +367,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const fanaticalPage=own&&_sender?.frameId===0&&isFanaticalUrl(_sender?.url)&&(_sender?.tab?.url===undefined||isFanaticalUrl(_sender.tab.url));
     const accountOperation=['profiles','selectProfile','renameProfile'].includes(message.operation);
     const ordersPage=isOrdersSender(_sender);
-    if(!['restore','clear','patch','unlink','wishlist','backup','profiles','selectProfile','renameProfile','setMediaOverride','resetMediaOverride','recoverRejectedItem','dismissRejectedItem','reviewKeyReminder','keyReminderDestination','orderDestination'].includes(message.operation)||!(extensionPage||fanaticalPage&&['patch','wishlist'].includes(message.operation)||accountOperation&&ordersPage)){sendResponse({ok:false,error:'Untrusted storage request.'});return false;}
+    // Fanatical pages may change only their own display settings. The trusted companion ID,
+    // diagnostics and every other setting (including future Download Manager settings) are
+    // changed only from Fanatical Library's extension pages.
+    const updates=message.args?.[0],pageSettings=message.operation==='patch'&&Boolean(updates)&&typeof updates==='object'&&!Array.isArray(updates)&&Object.keys(updates).length>0&&Object.keys(updates).every(name=>FANATICAL_PAGE_SETTINGS.includes(name));
+    if(!['restore','clear','patch','unlink','wishlist','backup','profiles','selectProfile','renameProfile','setMediaOverride','resetMediaOverride','recoverRejectedItem','dismissRejectedItem','reviewKeyReminder','keyReminderDestination','orderDestination'].includes(message.operation)||!(extensionPage||fanaticalPage&&(message.operation==='wishlist'||pageSettings)||accountOperation&&ordersPage)){sendResponse({ok:false,error:'Untrusted storage request.'});return false;}
     syncStore.execute(message.operation,message.args).then(result=>sendResponse({ok:true,result}),error=>sendResponse({ok:false,error:error.message}));return true;
   }
   if (message?.type === 'FANATICAL_IMPORT_PURCHASES') {
