@@ -10,6 +10,9 @@
     "scripting",
     "alarms"
   ],
+  "optional_permissions": [
+    "downloads"
+  ],
   "host_permissions": [
     "https://www.fanatical.com/*"
   ],
@@ -50,6 +53,15 @@
         "src/theme.css",
         "src/content.css",
         "src/theme-overlays.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.fanatical.com/*"
+      ],
+      "js": [
+        "src/download-provider-page.js"
       ],
       "run_at": "document_idle"
     }

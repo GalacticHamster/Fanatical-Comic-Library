@@ -59,7 +59,8 @@ export function savedState(orders, {accountId = ACCOUNT, navigation = true} = {}
 }
 export function memoryAssociation(initial = {}) {
   const saved = {...initial}, writes = [];
-  return {writes, saved, get: async id => saved[id] ?? null, set: async (id, digest) => { writes.push([id, digest]); saved[id] = digest; }};
+  // As storedAssociation: set never replaces another account's association.
+  return {writes, saved, get: async id => saved[id] ?? null, set: async (id, digest) => { if (saved[id]) return saved[id] === digest; writes.push([id, digest]); saved[id] = digest; return true; }};
 }
 // A remote whose single tab is a simulated Fanatical page.
 export function pageRemote(F, pg, {account = digestOf(USER)} = {}) {

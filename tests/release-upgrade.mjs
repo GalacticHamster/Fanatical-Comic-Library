@@ -14,18 +14,21 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
 const firefox=process.argv.includes('--firefox'),from=process.env.FAN_UPGRADE_FROM??'1.0.6',suffix=firefox?'-firefox':'';
-assert(['1.0.0','1.0.1','1.0.2','1.0.4','1.0.5','1.0.6'].includes(from));
+assert(['1.0.0','1.0.1','1.0.2','1.0.4','1.0.5','1.0.6','1.0.7'].includes(from));
 const supplied=process.env.FAN_UPGRADE_FROM_PACKAGE;
-const archive=supplied?resolve(supplied):fileURLToPath(new URL(`../dist/${from==='1.0.6'?'1.0.6-rc1/':''}FanaticalLibrary-${from}${suffix}.zip`,import.meta.url));
+const archive=supplied?resolve(supplied):fileURLToPath(new URL(`../dist/${['1.0.6','1.0.7'].includes(from)?from+'-rc1/':''}FanaticalLibrary-${from}${suffix}.zip`,import.meta.url));
 const oldZip=await readFile(archive),oldFiles=readRuntimeZip(oldZip);
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 if(!supplied&&from==='1.0.6')assert.equal(digest(oldZip),firefox?'da5bb0b876fd4fefa26a1bb0dd57673633426b24a43f75e353b53417dbd2b4a0':'17c4807e0d60650185f23a41d8da221dd74d4fbbfefb3e3b1c267a10a6cb5d22');
+if(!supplied&&from==='1.0.7')assert.equal(digest(oldZip),(await readFile(archive+'.sha256','utf8')).trim().split(/\s+/u)[0].toLowerCase(),'the recorded 1.0.7 release archive');
 console.log(`Baseline (${supplied?'explicit archive':from==='1.0.6'?'tagged local release candidate':'local archived release'}): ${archive} SHA-256 ${digest(oldZip)}`);
 const newZip=process.env.FAN_UPGRADE_TO?await readFile(process.env.FAN_UPGRADE_TO):(await createRelease(undefined,undefined,firefox?'firefox':'chrome')).zip,newFiles=readRuntimeZip(newZip);
 const oldManifest=JSON.parse(oldFiles.get('manifest.json')),nextManifest=JSON.parse(newFiles.get('manifest.json'));
 assert.equal(oldManifest.version,from);assert.notEqual(digest(newZip),digest(oldZip),'Upgrade must install a different runtime archive');
 assert(nextManifest.permissions.includes('unlimitedStorage'));
-if(['1.0.2','1.0.4','1.0.5','1.0.6'].includes(from))assert.deepEqual(nextManifest,{...oldManifest,version:nextManifest.version},'Only version changes in the release manifest');
+// The Download Manager adds only its optional permission and its tab-registration script.
+const withoutDownloads=m=>{const {optional_permissions:_,...rest}=m;return {...rest,content_scripts:(m.content_scripts??[]).filter(e=>JSON.stringify(e.js)!==JSON.stringify(['src/download-provider-page.js']))};};
+if(['1.0.2','1.0.4','1.0.5','1.0.6','1.0.7'].includes(from)){assert.deepEqual(withoutDownloads(nextManifest),{...oldManifest,version:nextManifest.version},'Only the version and the optional Download Manager entries change in the release manifest');assert.deepEqual(nextManifest.optional_permissions,['downloads']);assert.equal(oldManifest.optional_permissions,undefined);}
 const temporary=await mkdtemp(join(tmpdir(),'fan-release-upgrade-')),profile=join(temporary,'profile'),stage=join(temporary,'runtime');
 let child,driver,exited,session,url;
 const writeStage=async files=>{for(const [name,bytes]of files){const path=join(stage,name);await mkdir(resolve(path,'..'),{recursive:true});await writeFile(path,bytes);}};
@@ -74,6 +77,9 @@ try{
   assert.equal(await evaluate('return chrome.runtime.getManifest().version;'),nextManifest.version);
   assert.equal(await evaluate("return await (await fetch(chrome.runtime.getURL('src/order-importer.mjs'))).text();"),newFiles.get('src/order-importer.mjs').toString('utf8'));
   assert.equal(await evaluate("return await chrome.permissions.contains({permissions:['unlimitedStorage']});"),true);
+  assert.equal(await evaluate("return await chrome.permissions.contains({permissions:['downloads']});"),false,'the upgrade grants no downloads permission');
+  assert.equal(Object.keys(after).some(k=>/^fanaticalDownload/u.test(k)),false,'the Download Manager stays off after the upgrade');
+  assert.equal(await evaluate("const r=await chrome.runtime.sendMessage({type:'FAN_DL',op:'state'});return r?.ok===false?'refused: '+r.error:'accepted';"),'refused: Untrusted download request.','Extension options cannot use the Download Manager');
   console.log(`PASS ${from}: same-identity installed upgrade to development ${nextManifest.version} preserves all storage and unlimitedStorage`);
   const result=await evaluate(`const {createSyncStore,parseLibraryBackup}=await import('./library-data.mjs');const store=createSyncStore(chrome.storage.local);const backup=${JSON.stringify(backup)};if(parseLibraryBackup(backup).length!==1)throw Error('Old backup unreadable');const scan=await store.execute('begin',[{reuseAccount:true,accountId:${JSON.stringify(seed.fanaticalAccountId)},profileLabel:'fixture',confirmed:true},99]);if(scan.forceFull)throw Error('Valid old checkpoints lost');await store.execute('failure',[scan.token,null,99]);return true;`);
   assert.equal(result,true);console.log(`PASS ${from}: old backup parses and existing per-order authority remains usable`);

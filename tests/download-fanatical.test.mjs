@@ -91,7 +91,10 @@ test('resolutions: key products, refunds, missing products, unsaved products and
   const order = structuredClone(fixture('observed-comic-bundle.json')), state = savedState([order]);
   order.items[0].bundles[0].games.splice(0, 1);
   order.items[0].bundles[1].games.push({...structuredClone(order.items[0].bundles[1].games[0]), _id: '5f0000000000000000000fff', name: 'Synthetic Unsaved Comic'});
-  const changed = (await discover([order], {state})).records[0].result.record.items;
+  // Such an order cannot establish the account association; with one already established it is admitted.
+  const unproven = await discover([order], {state});
+  assert.equal(unproven.records[0].result.code, 'order-mismatch'); assert.equal(unproven.association.writes.length, 0);
+  const changed = (await discover([order], {state, association: memoryAssociation({[ACCOUNT]: digestOf(USER)})})).records[0].result.record.items;
   assert.equal(changed.find(i => i.title === 'Synthetic Comic 1').resolution, 'missing-at-provider');
   assert.equal(changed.find(i => i.title === 'Synthetic Unsaved Comic').resolution, 'not-in-library');
   const samplesOnly = structuredClone(fixture('inferred-samples.json')); samplesOnly.items[0].downloads.splice(1, 1);
@@ -188,13 +191,15 @@ test('without an associated account, a tab whose account cannot see the order de
 
 test('release code makes no download-link request and accepts no link', async () => {
   assert.equal(SOURCE.split(SEAM).length, 2, 'the release seam is present exactly once and unchanged');
+  assert.equal(SOURCE.split('const TEST_ORIGINS = Object.freeze([]);').length, 2, 'release code admits no test link origin');
+  assert.equal(SOURCE.split("ORIGIN = 'https://www.fanatical.com'").length, 2, 'release code talks only to Fanatical');
   assert.ok(!/download\/[^'"`]*\/all\//u.test(SOURCE) && !/\/all\/'/u.test(SOURCE), 'the order-wide endpoint never appears');
   const remote = {call: () => { throw Error('no request may be made'); }};
   const orders = [fixture('observed-direct-ebooks.json')], state = savedState(orders), association = memoryAssociation({[ACCOUNT]: digestOf(USER)});
   const {records} = await discover(orders, {association});
   const file = records[0].result.record.files[0];
   const provider = F.backgroundProvider({state: async () => state, association, remote});
-  assert.deepEqual(copy(await provider.acquire({accountId: ACCOUNT, file})), {ok: false, code: 'link-requests-disabled'});
+  assert.deepEqual(copy(await provider.acquire({accountId: ACCOUNT, file})), {ok: false, code: 'validation-disarmed'});
   for (const u of ['https://www.fanatical.com/x', 'https://cdn.fanatical.com/f.pdf', 'https://d1.cloudfront.net/f.pdf']) assert.equal(F.allowUrl(new URL(u)), false, u);
 });
 
@@ -223,4 +228,52 @@ test('synthetic link requests: one file, the associated account, an allowed host
   const pg = page({respond: () => { throw Error('no request'); }});
   for (const args of [['all', file.providerRef.fileId], [orders[0]._id, 'all'], [orders[0]._id, '../x']]) assert.equal((await pg.run(G.requestLinkInPage, ...args, 20000)).code, 'invalid-request');
   assert.equal(pg.requests.length, 0);
+});
+
+test('the stored association is learned once, never replaced by another account, and reset only explicitly', async () => {
+  const {memoryArea} = await import('./download-fixture.mjs');
+  const area = memoryArea({unrelated: 1}), association = F.storedAssociation(area), ref = purchaseRef('5f00000000000000000000a2');
+  assert.equal(await association.get(ACCOUNT), null);
+  assert.equal(await association.set(ACCOUNT, digestOf(USER), ref), true);
+  assert.equal(await association.set(ACCOUNT, digestOf(OTHER_USER), ref), false, 'another account never replaces it');
+  assert.equal(await association.set(ACCOUNT, digestOf(USER)), true, 'the same account is accepted');
+  assert.equal(await association.get(ACCOUNT), digestOf(USER));
+  assert.equal(area.data[F.ACCOUNTS_KEY][ACCOUNT].purchaseRef, ref);
+  for (const [id, digest] of [['', digestOf(USER)], [ACCOUNT + '/', digestOf(USER)], ['other-account', 'short']]) assert.equal(await association.set(id, digest), false);
+  // Concurrent first reads of two accounts' tabs: exactly one association results.
+  const fresh = F.storedAssociation(memoryArea()), results = await Promise.all([fresh.set(ACCOUNT, digestOf(USER)), fresh.set(ACCOUNT, digestOf(OTHER_USER))]);
+  assert.deepEqual(results, [true, false]);
+  assert.equal(await association.remove(ACCOUNT), true); assert.equal(await association.get(ACCOUNT), null);
+  assert.equal(area.data.unrelated, 1);
+  // The inventory's scope names the stored association; files of another association never match it.
+  const state = {...savedState([fixture('observed-direct-ebooks.json')]), [F.ACCOUNTS_KEY]: {[ACCOUNT]: {digest: digestOf(USER)}}};
+  const scope = copy(F.inventory(state).scope);
+  assert.deepEqual(scope, {account: digestOf(USER)});
+  assert.equal(F.sameScope(scope, {account: digestOf(USER)}), true);
+  assert.equal(F.sameScope(scope, {account: digestOf(OTHER_USER)}), false);
+  assert.equal(F.sameScope({account: null}, {account: null}), false, 'no association matches nothing');
+});
+
+test('an order agrees with a purchase only by exact ID, saved reference, completion and full membership', async () => {
+  const order = fixture('observed-comic-bundle.json'), state = savedState([order]), purchase = F.inventory(state).purchases[0];
+  const valid = copy(F.validOrderReply(await page({respond: ordersFrom([order])}).run(F.readOrderInPage, order._id, 20000)));
+  assert.deepEqual(copy(await F.orderAgreement(purchase, valid.order)), {order: true, members: true});
+  assert.equal((await F.orderAgreement({...purchase, purchaseRef: purchaseRef('5f00000000000000000000ff')}, valid.order)).order, false, 'saved reference of another order');
+  assert.equal((await F.orderAgreement({...purchase, orderId: '5f00000000000000000000ff'}, valid.order)).order, false);
+  assert.equal((await F.orderAgreement(purchase, {...valid.order, status: 'PENDING'})).order, false);
+  const missing = structuredClone(valid.order); missing.items[0].products.shift();
+  assert.deepEqual(copy(await F.orderAgreement(purchase, missing)), {order: true, members: false});
+  assert.deepEqual(copy(await F.orderAgreement({...purchase, parentId: '5f00000000000000000000ff'}, valid.order)), {order: true, members: false});
+});
+
+test('focusing a Fanatical tab uses a usable registered tab and never the focused tab', async () => {
+  const pages = {41: {url: 'https://www.fanatical.com/en/', cookieStoreId: 'c1', page: page({respond: ordersFrom([])})}, 42: {url: 'https://www.fanatical.com/en/orders', cookieStoreId: 'c2', page: page({respond: ordersFrom([])})}};
+  const b = browser(pages), updated = [], focused = [];
+  const remote = F.createRemote({tabs: {...b.tabs, update: async (id, o) => { updated.push([id, o]); return {id, windowId: 5}; }}, windows: {update: async (id, o) => { focused.push([id, o]); }}, scripting: b.scripting, session: b.session});
+  assert.equal(await remote.focus(), false, 'nothing registered');
+  await remote.register({tabId: 41, cookieStoreId: 'c1'}); await remote.register({tabId: 42, cookieStoreId: 'c2'});
+  pages[42].cookieStoreId = 'moved';
+  assert.equal(await remote.focus(), true);
+  assert.deepEqual(copy(updated), [[41, {active: true}]]); assert.deepEqual(copy(focused), [[5, {focused: true}]]);
+  assert.equal(b.executed.length, 0, 'focusing runs nothing in the page');
 });

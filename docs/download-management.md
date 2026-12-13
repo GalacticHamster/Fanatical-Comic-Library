@@ -1,9 +1,9 @@
 # Download management (in development)
 
-Fanatical Library is gaining an optional Download Manager for DRM-free files in saved purchases. It is
-not yet part of the extension package: the modules and the Fanatical adapter exist, but no page,
-permission or background wiring does. This document records the architecture and the rules later
-phases must follow.
+Fanatical Library is gaining an optional Download Manager for DRM-free files in saved purchases. The
+background service is packaged and wired, and is off by default: it does nothing until its manager page
+(a later phase) turns it on, and that page does not exist yet, so nothing can send it a request. This
+document records the architecture and the rules later phases must follow.
 
 ## Reference implementation and parity
 
@@ -37,8 +37,10 @@ Planned provider-specific differences:
 | `src/download-backup.js`, `src/download-backup-access.js` | HB, unchanged | Backup recognition, coverage, folder access |
 | `src/download-hash.js`, `src/download-verify-worker.js` | HB, unchanged | Incremental MD5/SHA-1 and the checksum worker |
 | `src/download-history.js` | HB, unchanged | Portable download history |
+| `src/download-background.js` | HB, listed differences | Database, queue, discovery, policies, folders, history, backup evidence and manager requests |
 | `src/download-fanatical.js` | FAN | Inventory, order reading, admission, file roles, account association, tab binding, link requests |
-| Background wiring, manager pages | FAN (later phases) | Message routing, storage, permission lifecycle, UI |
+| `src/download-provider-page.js` | FAN | Registers a Fanatical tab while the manager is enabled |
+| Manager pages | FAN (later phases) | UI, copied from HB |
 
 HB's `download-migrate.js` is not used: FAN has no earlier download store.
 
@@ -57,17 +59,61 @@ Differences in run-time modules:
 - Archive files (`aggregate`): never chosen by a format rule, never companions, and excluded with
   `aggregate-not-selected` unless the plan's policy sets `aggregates` (the list of selectable files).
 - Activity text names Fanatical instead of Humble.
+- `download-background.js`: Fanatical's adapter, keys, database name, scan lease and wording; no
+  migration module; order reading through the adapter's reader; the association reset in place of HB's
+  account confirmation; the guarded-preview flag in the manager state; tab registration by the adapter;
+  request stages reported by the adapter. Each of its 32 differences is listed with its reason.
 
 The default folder root stays HB's fallback value. The adapter supplies `Fanatical Library`, as HB's
 adapter supplies its own root.
 
 ## Permissions
 
-The lifecycle matches HB exactly. The manager is disabled by default. Enabling it requests no
-permission. The optional `downloads` permission is requested when the person starts their first
-reviewed download plan. Browsing saved inventory and preferences works without it. Removing the
-permission holds pending work, and turning the manager off removes the permission and keeps its
-records. No host or other permission is added; `https://www.fanatical.com/*` and `scripting` exist.
+The lifecycle matches HB exactly. The manager is disabled by default, including after an upgrade (no
+setting exists until the manager page writes `fanaticalDownloadsExperimental`). Enabling it requests no
+permission. The optional `downloads` permission is requested by the manager page when the person starts
+their first reviewed download plan. Browsing saved inventory and preferences works without it. Removing
+the permission holds pending work and keeps every record; granting it again starts nothing until the
+person resumes. Turning the manager off holds work, keeps its records and removes the permission. No
+host or other permission is added; `https://www.fanatical.com/*` and `scripting` already exist.
+
+## Background integration
+
+`src/service-worker.js` imports the provider-neutral modules, the adapter and `download-background.js`
+(HB's background with the listed differences), so the queue lifecycle, bounded attempts, concurrency,
+durable recovery, discovery scheduling, history accounting and duplicate-transfer protections are HB's.
+
+- **Requests:** `FAN_DL` messages are accepted only from `src/downloads.html`
+  (`FanaticalDownloads.MANAGER_PAGE`), which arrives with the manager interface; until then no page can
+  send them. There is no external route: other extensions, including Galactic Library under its built-in
+  or a saved custom ID, cannot reach any manager operation, setting or record. The storage route refuses
+  every `fanaticalDownload*` key from every sender.
+- **Tab registration:** `src/download-provider-page.js`, in the top frame of a Fanatical page, announces
+  its tab only while the manager is enabled. The background accepts it only from this extension's top
+  frame of a Fanatical page and records the tab and its container in session storage. The background
+  checks the page, container and signed-in account again before every request.
+- **Account association:** `fanaticalDownloadAccounts` maps a saved account ID to the provider account
+  digest. It is established only when a signed-in session reads an order whose ID matches the saved order
+  navigation, whose SHA-256 is the saved order reference, which is complete, and which lists the
+  purchase's parent product and every saved product of the purchase. Another account never replaces it
+  (the read is refused with `account`); only `reset-provider-account`, confirmed from the manager page
+  while downloads are settled, removes it. Files carry the digest they were admitted under and are offered
+  only while it is the association.
+- **Scan lease:** while a purchase scan holds `fanaticalSyncControl`, discovery and link requests wait
+  (`library-sync`), as HB waits for its Library sync.
+- **Storage:** records live in the IndexedDB database `fan-downloads-fanatical`. Extension storage holds
+  only `fanaticalDownloadsExperimental`, `fanaticalDownloadAccounts` and
+  `fanaticalDownloadDataClearedAt`; session storage holds `fanaticalDownloadProviderTabs`. None of them
+  is in the library backup, restored or cleared with the library, or observed by purchase sharing.
+  Clearing manager data removes the database, the association and the registrations, and nothing else.
+- **Guarded preview:** while `LINK_REQUESTS` is disabled, the adapter answers every link request with
+  `validation-disarmed`: the engine holds queued work without using its attempts, and the manager state
+  reports `validationDisarmed`, as in HB's guarded preview.
+
+Deviations from HB, all provider-specific: no storage migration; no content-script bridge (requests are
+page functions in registered tabs); the association is learned from an agreeing order and can only be
+reset, where HB asks the person to confirm the account; `focus-fanatical-tab` and
+`check-fanatical-tab` replace their Humble names. Manager behavior and every request otherwise match HB.
 
 ## Fanatical data
 
@@ -129,8 +175,9 @@ fixture, apart from admission (refunded or removed products are not accessible).
   the tab must still be a Fanatical page in the same container and not discarded. A tab whose signed-in
   account is not the associated account, or that is signed out, is skipped; one that cannot see the
   order is skipped while other tabs remain. The focused tab is never queried.
-- **Account association:** learned once, when a signed-in session reads an order of the saved library,
-  and stored per saved account. Afterwards another account's tab is refused (`account`).
+- **Account association:** learned once, from an order that agrees with the saved purchase in full (see
+  Background integration), and stored per saved account. Afterwards another account's tab is refused
+  (`account`).
 - **Resolutions:** `verified`; `no-direct-download` (no downloads, key products, samples only);
   `not-accessible` (refunded or removed); `missing-at-provider`; `not-in-library`; `unresolved`
   (no order reference saved, or no usable file). A wrong or incomplete order is `order-mismatch`.
@@ -138,22 +185,27 @@ fixture, apart from admission (refunded or removed products are not accessible).
   network and timeouts `transient`; other replies `incompatible`; an unverified email
   `account-unavailable` with reason `email-unverified` (link requests only).
 - **Link requests:** `LINK_REQUESTS` is disabled with no allowed hosts, so `acquire` returns
-  `link-requests-disabled` without contacting Fanatical, and `allowUrl` accepts nothing. Enabled, a
+  `validation-disarmed` without contacting Fanatical, and `allowUrl` accepts nothing. Enabled, a
   request re-checks the saved purchase, its order reference and the associated account. It accepts
   only an HTTPS link without credentials or a port, on an allowed host, whose provider key names the
   requested file. Only `/api/user/download/{orderId}/{fileId}` is ever built.
 
+## Testing
+
+- `tests/download-background.test.mjs`: the background over a fake browser and simulated Fanatical
+  pages: defaults, sender rules, registration, association, guarded preview, synthetic transfers with a
+  worker restart, permission removal and regrant, disabling, clearing, the scan lease and history export,
+  with negative controls.
+- `tests/download-worker-routes.test.mjs`: the whole worker's routes and data isolation.
+- `node tests/download-runtime.mjs [--firefox]`: the release files in a disposable Chrome or Firefox
+  profile, with the adapter pointed at a local synthetic Fanatical server and a test stand-in at the manager
+  page's address. Covers the permission request, removal and regrant (Firefox; Chrome's test package holds
+  the permission from install, as in HB's runs), account isolation, a worker restart mid-transfer, queue
+  recovery, duplicate prevention and refused senders. It makes no request to Fanatical.
+
 ## Boundaries for later phases
 
-Phase 3 wires the adapter into the service worker and updates its header comment: the adapter's page
-functions become the second main-world execution beside the importer.
-
-
-- Manager requests are accepted only from FAN's own extension pages, never through
-  `onMessageExternal`; companion configuration never grants download access, and download records
-  never enter purchase sharing.
-- Each metadata read and link request runs in an identified Fanatical tab and checks that its signed-in
-  account is the active saved account (order reference and a one-way digest of the provider account
-  ID). It never falls back to whichever tab has focus.
+- The manager page (`src/downloads.html`) and its scripts are copied from HB with the wording table above.
 - Signed links stay in memory between the link request and `downloads.download()`.
-- The engine's limits, journal, reconciliation, review states and account isolation are HB's.
+- Link requests stay disabled, with no allowed host, until the separately approved live validation gates
+  establish Fanatical's link hosts.

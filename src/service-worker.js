@@ -1,12 +1,27 @@
 import {assertFanaticalAcquisitionContract,fanaticalCompatibilityReport} from './acquisition-contract.mjs';
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Galactic Hamster
-/* Chrome MV3 entry point. The only main-world execution is the strict importer. */
+/* Chrome MV3 entry point (also Firefox's background script). Main-world execution in Fanatical tabs:
+ * the strict importer and the public bundle reader, in the tab that asked; and the Download Manager's
+ * order reader and single-file link request (download-fanatical.js), only in Fanatical tabs registered
+ * while the manager is enabled, each checked for its page, container and signed-in account. Every
+ * main-world function returns allowlisted data that the background validates again. */
 import { safeId, validateScanResult, createSyncStore, mergeLibraryItems, fullScanStorage, removeFullScanPass, savedOrderReferences, checkedOrderNavigation, fullScanPassStatus } from './library-data.mjs';
 import './theme.js';
 import './purchase-transfer.js';
 
 import {importFanaticalOrdersInPage} from './order-importer.mjs';
+// Download Manager (disabled by default; inert without its opt-in and the optional downloads permission).
+// Its requests are accepted only from src/downloads.html (download-background.js), never from Fanatical
+// pages or other extensions, and its records stay in its own database.
+import './download-store.js';
+import './download-paths.js';
+import './download-core.js';
+import './download-discovery.js';
+import './download-history.js';
+import './download-backup.js';
+import './download-fanatical.js';
+import './download-background.js';
 
 const syncStore=createSyncStore(chrome.storage.local,{onInvalidated:events=>purchaseSync.notifyInvalidated(events)});
 const appearanceService=GalacticHamsterTheme.createService({runtime:chrome.runtime,companion:true,
@@ -41,6 +56,8 @@ const isFanaticalUrl=raw=>{const parsed=parseUrl(raw);return Boolean(parsed&&par
 const isOrdersUrl=raw=>{const parsed=parseUrl(raw);return Boolean(isFanaticalUrl(raw)&&ordersPathRe.test(parsed.pathname));};
 // Settings a Fanatical page's own content script saves (catalogue filters, summary panel, new-only view).
 const FANATICAL_PAGE_SETTINGS=Object.freeze(['fanaticalCatalogueFilters','fanaticalSummaryPreferences','fanaticalShowNewItemsOnly']);
+// Download Manager settings and records are changed only by its own background service.
+const DOWNLOAD_MANAGER_KEY=/^fanaticalDownload/u;
 const isOrdersSender=sender=>sender?.id===chrome.runtime.id&&sender?.frameId===0&&Number.isInteger(sender?.tab?.id)&&isFanaticalUrl(sender?.url)&&isOrdersUrl(sender?.tab?.url);
 
 async function activeFanaticalTab() {
@@ -368,9 +385,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const accountOperation=['profiles','selectProfile','renameProfile'].includes(message.operation);
     const ordersPage=isOrdersSender(_sender);
     // Fanatical pages may change only their own display settings. The trusted companion ID,
-    // diagnostics and every other setting (including future Download Manager settings) are
-    // changed only from Fanatical Library's extension pages.
+    // diagnostics and every other setting are changed only from Fanatical Library's extension pages.
+    // Download Manager settings and records never change through this route (download-background.js).
     const updates=message.args?.[0],pageSettings=message.operation==='patch'&&Boolean(updates)&&typeof updates==='object'&&!Array.isArray(updates)&&Object.keys(updates).length>0&&Object.keys(updates).every(name=>FANATICAL_PAGE_SETTINGS.includes(name));
+    if(message.operation==='patch'&&updates&&typeof updates==='object'&&Object.keys(updates).some(name=>DOWNLOAD_MANAGER_KEY.test(name))){sendResponse({ok:false,error:'Untrusted storage request.'});return false;}
     if(!['restore','clear','patch','unlink','wishlist','backup','profiles','selectProfile','renameProfile','setMediaOverride','resetMediaOverride','recoverRejectedItem','dismissRejectedItem','reviewKeyReminder','keyReminderDestination','orderDestination'].includes(message.operation)||!(extensionPage||fanaticalPage&&(message.operation==='wishlist'||pageSettings)||accountOperation&&ordersPage)){sendResponse({ok:false,error:'Untrusted storage request.'});return false;}
     syncStore.execute(message.operation,message.args).then(result=>sendResponse({ok:true,result}),error=>sendResponse({ok:false,error:error.message}));return true;
   }

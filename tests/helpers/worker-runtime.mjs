@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {pathToFileURL} from 'node:url';
 
+// The Download Manager's classic scripts, loaded by the worker for their side effects (globals and listeners).
+export const DOWNLOAD_MANAGER=Object.freeze(['./download-store.js','./download-paths.js','./download-core.js','./download-discovery.js','./download-history.js','./download-backup.js','./download-fanatical.js','./download-background.js']);
+
 export async function prepareWorker({url=new URL('../../src/service-worker.js',import.meta.url),load=specifier=>import(specifier),source}={}){
   source??=fs.readFileSync(url,'utf8');
   const bindings={},imports=[];
@@ -11,7 +14,7 @@ export async function prepareWorker({url=new URL('../../src/service-worker.js',i
     const named=/^import\s*\{([^}]+)\}\s*from\s*['"](\.\/[^'"]+)['"];\s*$/u.exec(line);
     const side=/^import\s*['"](\.\/[^'"]+)['"];\s*$/u.exec(line);
     if(named){imports.push({path:named[2],names:named[1].split(',').map(s=>s.trim())});}
-    else if(side&&['./theme.js','./purchase-transfer.js'].includes(side[1]))imports.push({path:side[1],sideEffect:true});
+    else if(side&&['./theme.js','./purchase-transfer.js',...DOWNLOAD_MANAGER].includes(side[1]))imports.push({path:side[1],sideEffect:true});
     else throw Error('Unsupported worker import: '+line.trim());
     return '';
   });

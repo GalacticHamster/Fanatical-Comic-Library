@@ -126,6 +126,175 @@
       "note": "Copied unchanged from HB v1.2.0."
     },
     {
+      "path": "src/download-background.js",
+      "source": "download-background.js",
+      "sourceSha256": "45b2fdccfdb7dd37cd446eab9efc4697f93c1a8c9332191523def41fc21b7a36",
+      "differences": [
+        {
+          "reason": "Header: Fanatical tabs read orders and request links through the adapter; FAN wiring.",
+          "from": "/* Owns the download database, the queue\n   and the browser's native downloads; Humble tabs only read purchases and sign individual files on\n   request. Inactive until the optional \"downloads\" permission is granted. */",
+          "to": "/* Owns the download database, the queue\n   and the browser's native downloads; registered Fanatical tabs only read orders and request individual\n   file links on request (download-fanatical.js). Inactive until the optional \"downloads\" permission is\n   granted. Adapted from Humble Library 1.2.0; every difference is listed in scripts/download-mirror.json. */"
+        },
+        {
+          "reason": "The Fanatical adapter replaces the Humble adapter.",
+          "from": "H = global.HumbleDownloads,",
+          "to": "H = global.FanaticalDownloads,"
+        },
+        {
+          "reason": "FAN has no earlier download storage, so HB's migration module is not used.",
+          "from": "  const M = global.LibraryDownloadMigration, Dv = global.LibraryDownloadDiscovery, Hy = global.LibraryDownloadHistory, Bk = global.LibraryDownloadBackup;\n  if (!chrome?.runtime || !D || !H || !S || !P || !M || !Dv || !Hy || !Bk) return;\n  const area = chrome.storage.local, ALARM = 'hcl-downloads';\n  const CLEARED = 'hclDownloadDataClearedAt';",
+          "to": "  const Dv = global.LibraryDownloadDiscovery, Hy = global.LibraryDownloadHistory, Bk = global.LibraryDownloadBackup;\n  if (!chrome?.runtime || !D || !H || !S || !P || !Dv || !Hy || !Bk) return;\n  const area = chrome.storage.local, ALARM = 'fanatical-downloads';\n  const CLEARED = 'fanaticalDownloadDataClearedAt';"
+        },
+        {
+          "reason": "Provider requests run as page functions in registered Fanatical tabs (no content-script bridge or test stand-in). The tabs report request stages to the Activity view through onStage; installed-browser tests serve a synthetic Fanatical site instead of replacing the remote.",
+          "from": "  // Development test packages set this to true so an extension test page stands in for a Humble\n  // tab; release packages always talk to Humble tabs.\n  const TEST_PROVIDER = false;\n  const remote = TEST_PROVIDER\n    ? { register: async () => {}, count: async () => 1, focus: async () => false, send: async message => (await chrome.runtime.sendMessage({ type: 'HCL_DL_TEST_PROVIDER', message }).catch(() => null)) ?? { ok: false, code: 'provider-unavailable' } }\n    : H.createRemote({ tabs: chrome.tabs, windows: chrome.windows, session: chrome.storage.session ?? { get: async v => v, set: async () => {} } });",
+          "to": "  const remote = H.createRemote({ tabs: chrome.tabs, windows: chrome.windows, scripting: chrome.scripting, session: chrome.storage.session ?? { get: async v => v, set: async () => {} },\n    onStage: stage => { if (H.STAGES.has(stage)) providerProgress = { stage, done: 0, total: 1, at: Date.now() }; } });\n  // The provider account associated with each saved account (see FanaticalDownloads.storedAssociation).\n  const association = H.storedAssociation(area);"
+        },
+        {
+          "reason": "FAN's opt-in flag.",
+          "from": "(await area.get({ hclDownloadsExperimental: false })).hclDownloadsExperimental === true",
+          "to": "(await area.get({ fanaticalDownloadsExperimental: false })).fanaticalDownloadsExperimental === true",
+          "count": 2
+        },
+        {
+          "reason": "FAN's saved account and its purchase scan lease (fanaticalSyncControl) in place of the Humble Library sync.",
+          "from": "  const account = async () => (await area.get({ humbleAccountId: null })).humbleAccountId;\n  const syncBusy = async () => {\n    const { hclLibraryEntitlementControl: c } = await area.get({ hclLibraryEntitlementControl: null });\n    return Boolean(c?.token && Date.now() - Date.parse(c.startedAt) < 15 * 60 * 1000);\n  };",
+          "to": "  const account = async () => (await area.get({ fanaticalAccountId: null })).fanaticalAccountId;\n  // A Fanatical purchase scan is committing: purchases and order references may change under a read.\n  const syncBusy = async () => {\n    const { fanaticalSyncControl: c } = await area.get({ fanaticalSyncControl: null });\n    return Boolean(c?.token);\n  };"
+        },
+        {
+          "reason": "No migration: FAN has no earlier download storage.",
+          "from": "  let migration = { state: 'pending' };",
+          "to": "  let migration = { state: 'done', counts: null };"
+        },
+        {
+          "reason": "FAN's database name; the adapter's fixed link endpoint needs no learned provider action.",
+          "from": "    const db = await S.indexedDB(global.indexedDB, 'hcl-downloads-' + H.PROVIDER);\n    const actions = {\n      get: async () => (await db.tx(['control'], 'readonly', t => t.get('control', 'provider-action')))?.id ?? null,\n      set: id => db.tx(['control'], 'readwrite', t => t.put('control', { key: 'provider-action', id, learnedAt: new Date().toISOString() })),\n      remove: id => db.tx(['control'], 'readwrite', async t => {\n        if ((await t.get('control', 'provider-action'))?.id === id) await t.delete('control', 'provider-action');\n      })\n    };\n    const provider = H.backgroundProvider({ area, remote, actions });",
+          "to": "    const db = await S.indexedDB(global.indexedDB, 'fan-downloads-' + H.PROVIDER);\n    const provider = H.backgroundProvider({ state, association, remote });"
+        },
+        {
+          "reason": "No migration: access follows only the opt-in and the permission.",
+          "from": "  // Downloads start only after the earlier storage has moved: until then the engine sees no\n  // downloads permission, so nothing is started from a half-migrated queue.\n  async function migrate({ db, engine }) {\n    try { migration = await M.migrate({ area, db, provider: H.PROVIDER }); }\n    catch (error) { migration = { state: 'error', error: D.redact(error?.message ?? error) }; }\n    engine.setDownloads(migration.state === 'done' && await optedIn() && await hasDownloadPermission() ? chrome.downloads : null);\n    if (migration.state === 'done') engine.pump();\n  }",
+          "to": "  // FAN has no earlier download storage to move: downloads follow the opt-in and the permission.\n  async function migrate({ engine }) {\n    engine.setDownloads(await optedIn() && await hasDownloadPermission() ? chrome.downloads : null);\n    engine.pump();\n  }"
+        },
+        {
+          "reason": "Orders are read through the adapter's reader, which checks the saved account, the exact order, its saved reference and purchase membership, and learns or enforces the provider account.",
+          "from": "  // Reads one purchase through a Humble tab and admits its files for the active account.\n  async function readPurchase(accountId, purchaseId) {\n    if (clearing || !await optedIn()) return { ok: false, code: 'manager-disabled' };\n    if (await syncBusy()) return { ok: false, code: 'library-sync' };\n    const inv = H.inventory(await state(), { dates: false }), purchase = inv.purchases.find(p => p.purchaseId === purchaseId);\n    if (!inv.scope || inv.accountId !== accountId) return { ok: false, code: 'account' };\n    if (!purchase) return { ok: false, code: 'not-in-library' };\n    const reply = await remote.send({ type: H.MESSAGE, op: 'metadata', purchaseId, scope: await H.providerScope(area, inv.accountId, inv.scope) });\n    if (!reply?.ok) return { ok: false, code: reply?.code ?? 'transient', retryAfterMs: reply?.retryAfterMs };\n    // The account may have changed while the page was read.\n    const now = H.inventory(await state(), { dates: false });\n    if (now.accountId !== inv.accountId || !H.sameScope(now.scope, inv.scope)) return { ok: false, code: 'account' };\n    return { ok: true, record: H.admit({ purchase, detail: reply.detail, accountId: inv.accountId, scope: inv.scope, observedAt: new Date().toISOString() }) };\n  }",
+          "to": "  // Reads one purchase's order through a registered Fanatical tab and admits its files for the active account.\n  const reader = H.createReader({ state, association, remote });\n  async function readPurchase(accountId, purchaseId) {\n    if (clearing || !await optedIn()) return { ok: false, code: 'manager-disabled' };\n    if (await syncBusy()) return { ok: false, code: 'library-sync' };\n    return reader(accountId, purchaseId);\n  }"
+        },
+        {
+          "reason": "FAN's scan lease, opt-in flag and saved account keys.",
+          "from": "    if (namespace === 'local' && Object.hasOwn(changes, 'hclLibraryEntitlementControl')) resumeAfterSync().catch(() => {});\n    if (namespace === 'local' && changes.hclDownloadsExperimental?.newValue === false) holdForPermission().catch(() => {});\n    else if (namespace === 'local' && (changes.hclDownloadsExperimental?.newValue === true || Object.hasOwn(changes, 'humbleAccountId'))) updateAccess().catch(() => {});",
+          "to": "    if (namespace === 'local' && Object.hasOwn(changes, 'fanaticalSyncControl')) resumeAfterSync().catch(() => {});\n    if (namespace === 'local' && changes.fanaticalDownloadsExperimental?.newValue === false) holdForPermission().catch(() => {});\n    else if (namespace === 'local' && (changes.fanaticalDownloadsExperimental?.newValue === true || Object.hasOwn(changes, 'fanaticalAccountId'))) updateAccess().catch(() => {});"
+        },
+        {
+          "reason": "The history digest is of the associated Fanatical account; without an association there is none, so history cannot be exported or imported yet.",
+          "from": "  async function accountDigest(scope) {\n    const bytes = new TextEncoder().encode([H.PROVIDER, scope.principalId, scope.userId].join('\\n'));",
+          "to": "  async function accountDigest(scope) {\n    if (!scope?.account) throw Error('Check your Fanatical files first, so the Fanatical account can be confirmed.');\n    const bytes = new TextEncoder().encode([H.PROVIDER, scope.account].join('\\n'));"
+        },
+        {
+          "reason": "Fanatical wording.",
+          "from": "throw Error('Sync your Humble Library first.');",
+          "to": "throw Error('Scan your Fanatical purchases first.');",
+          "count": 6
+        },
+        {
+          "reason": "Fanatical orders carry their exact date: FAN purchases have no folderDate or campaign date, so folders use the order date.",
+          "from": "  // Folder names use the purchase's verified date, the date of an identical repeat purchase, or\n  // else the start of its bundle's campaign (see HumbleDownloads.purchaseDates); never a first-seen\n  // or sync time. evidenceDate leaves out the campaign date.",
+          "to": "  // Folder names use the purchase's verified date: for Fanatical, the order date (inventory in\n  // download-fanatical.js), never a first-seen or sync time. FAN purchases carry no folderDate or\n  // campaign date, so the HB fallbacks below do not apply."
+        },
+        {
+          "reason": "Clearing data removes FAN's keys: the provider-account associations, the opt-in and the tab registrations. No migration marker is written.",
+          "from": "      const oldKeys = [...M.legacyKeys(H.PROVIDER, all), ...Object.keys(all).filter(k => k.startsWith('hclDownloadAccountConfirmation:'))];\n      // Disable the bridge and invalidate other open reviews before clearing either database.\n      await area.set({ hclDownloadsExperimental: false, [CLEARED]: crypto.randomUUID() });\n      if (chrome.alarms) await chrome.alarms.clear(ALARM);\n      if (oldKeys.length) await area.remove(oldKeys);\n      await chrome.storage.session?.remove?.('hclDownloadProviderTabs');",
+          "to": "      const oldKeys = Object.hasOwn(all, H.ACCOUNTS_KEY) ? [H.ACCOUNTS_KEY] : [];\n      // Disable provider requests and invalidate other open reviews before clearing either database.\n      await area.set({ fanaticalDownloadsExperimental: false, [CLEARED]: crypto.randomUUID() });\n      if (chrome.alarms) await chrome.alarms.clear(ALARM);\n      if (oldKeys.length) await area.remove(oldKeys);\n      await chrome.storage.session?.remove?.('fanaticalDownloadProviderTabs');"
+        },
+        {
+          "reason": "No migration marker.",
+          "from": "        for (const name of names) await t.clear(name);\n        await t.put('control', { key: M.KEY, version: M.VERSION, state: 'done', counts: {} });",
+          "to": "        for (const name of names) await t.clear(name);"
+        },
+        {
+          "reason": "Fanatical's association is learned from an agreeing order, not confirmed by the person; the manager can only reset it, after which the next agreeing order establishes it again. Another account never replaces it silently.",
+          "from": "    async 'confirm-provider-account'(_, {expectedAccount, confirmed}) {\n      const inv = H.inventory(await state(), {dates: false});\n      if (!inv.scope || inv.accountId !== expectedAccount || typeof confirmed !== 'boolean') throw Error('The saved account changed. Review your account again.');\n      const key = H.confirmationKey(inv.accountId);\n      if (confirmed) await area.set({[key]: inv.scope});\n      else await area.remove(key);\n      return {confirmed};\n    },",
+          "to": "    async 'reset-provider-account'({ engine }, {expectedAccount, confirmed}) {\n      const inv = H.inventory(await state());\n      if (!inv.scope || inv.accountId !== expectedAccount || confirmed !== true) throw Error('The saved account changed. Review your account again.');\n      if (!engine.idle) throw Error('Wait for downloads to settle and try again.');\n      return { reset: await association.remove(inv.accountId) };\n    },"
+        },
+        {
+          "reason": "FAN shows the guarded preview while Fanatical link requests are disabled (download-fanatical.js LINK_REQUESTS).",
+          "from": "      return { ...s, permission: await hasDownloadPermission(), experimental: flag,",
+          "to": "      return { ...s, validationDisarmed: !H.LINK_REQUESTS.enabled, permission: await hasDownloadPermission(), experimental: flag,"
+        },
+        {
+          "reason": "FAN's saved profile label.",
+          "from": "      const label = (await area.get({ humbleProfileLabel: '' })).humbleProfileLabel;",
+          "to": "      const label = (await area.get({ fanaticalProfileLabel: '' })).fanaticalProfileLabel;"
+        },
+        {
+          "reason": "FAN's opt-in flag.",
+          "from": "      const { hclDownloadsExperimental } = await area.get({ hclDownloadsExperimental: false });\n      if (!hclDownloadsExperimental ||",
+          "to": "      const { fanaticalDownloadsExperimental } = await area.get({ fanaticalDownloadsExperimental: false });\n      if (!fanaticalDownloadsExperimental ||"
+        },
+        {
+          "reason": "Fanatical tab actions and wording.",
+          "from": "    async 'focus-humble-tab'() { return remote.focus(); },\n    async 'check-humble-tab'() { return { ready: Boolean(await optedIn() && await remote.count(true)) }; },",
+          "to": "    async 'focus-fanatical-tab'() { return remote.focus(); },\n    async 'check-fanatical-tab'() { return { ready: Boolean(await optedIn() && await remote.count(true)) }; },"
+        },
+        {
+          "reason": "Fanatical wording.",
+          "from": "throw Error('Select the saved Humble account before retrying.');\n      if (reason !== 'disk-full' && !await remote.count(true)) throw Error('Reload your Humble Library tab, then check again. If it is still not found, open Humble Library in a new tab.');",
+          "to": "throw Error('Select the saved Fanatical account before retrying.');\n      if (reason !== 'disk-full' && !await remote.count(true)) throw Error('Reload your Fanatical tab, then check again. If it is still not found, open Fanatical in a new tab.');"
+        },
+        {
+          "reason": "Fanatical wording.",
+          "from": "throw Error('Humble’s file information changed.",
+          "to": "throw Error('Fanatical’s file information changed."
+        },
+        {
+          "reason": "FAN's generator and history file name.",
+          "from": "generator: { name: 'Humble Library', version: chrome.runtime.getManifest().version },",
+          "to": "generator: { name: 'Fanatical Library', version: chrome.runtime.getManifest().version },"
+        },
+        {
+          "reason": "FAN's generator and history file name.",
+          "from": "fileName: 'humble-library-download-history-'",
+          "to": "fileName: 'fanatical-library-download-history-'"
+        },
+        {
+          "reason": "Fanatical wording.",
+          "from": "throw Error('This history belongs to another Humble account. It was not imported.');",
+          "to": "throw Error('This history belongs to another Fanatical account. It was not imported.');"
+        },
+        {
+          "reason": "Fanatical's report: no page-side report is collected; link-request state and Fanatical's origin and approved link hosts are scanned for in storage.",
+          "from": "    // A compatibility report for diagnosing Humble changes: response structure, counts, download\n    // hosts and outcomes only. It never contains titles, file names, identifiers, links or keys.\n    async diagnostics({ db, engine, discovery }) {\n      const tab = await remote.send({ type: H.MESSAGE, op: 'diagnostics' }), provider = tab?.ok ? tab.report : { unavailable: tab?.code ?? 'provider-unavailable' };",
+          "to": "    // A compatibility report for diagnosing Fanatical changes: response structure, counts, download\n    // hosts and outcomes only. It never contains titles, file names, identifiers, links or keys.\n    async diagnostics({ db, engine, discovery }) {\n      const provider = { linkRequests: H.LINK_REQUESTS.enabled, linkHosts: H.LINK_REQUESTS.hosts.length, accountAssociated: Boolean(H.inventory(await state()).scope?.account) };"
+        },
+        {
+          "reason": "Fanatical's origin and approved link hosts.",
+          "from": "      const hosts = new Set(['https://dl.humble.com', 'https://cdn.humble.com', ...(provider.signing ?? []).flatMap(e => Object.keys(e.shape?.hosts ?? {}))]",
+          "to": "      const hosts = new Set([H.ORIGIN, ...H.LINK_REQUESTS.hosts.map(h => 'https://' + h)]"
+        },
+        {
+          "reason": "FAN's report kind.",
+          "from": "kind: 'humble-download-compatibility-report'",
+          "to": "kind: 'fanatical-download-compatibility-report'"
+        },
+        {
+          "reason": "FAN's manager page, and Fanatical tab registration (sender, top frame, tab and container) by the adapter.",
+          "from": "sender.url.split(/[?#]/u)[0] === chrome.runtime.getURL('downloads.html');\n  const humbleTab = sender => { try { return sender?.id === chrome.runtime.id && new URL(sender.url).origin === 'https://www.humblebundle.com' && Number.isInteger(sender.tab?.id) && sender.frameId === 0; } catch { return false; } };\n  chrome.runtime.onMessage.addListener((message, sender, respond) => {\n    if (message?.type === H.READY) {\n      if (!humbleTab(sender)) return false;\n      remote.register(sender.tab.id).then(() => withService(async s => {",
+          "to": "sender.url.split(/[?#]/u)[0] === chrome.runtime.getURL(H.MANAGER_PAGE);\n  chrome.runtime.onMessage.addListener((message, sender, respond) => {\n    if (message?.type === H.READY) {\n      // Only while the manager is enabled: a disabled manager keeps no tab registrations.\n      const registration = H.registrationOf(sender, chrome.runtime.id);\n      if (!registration) return false;\n      optedIn().then(enabled => enabled && !clearing ? remote.register(registration) : false).then(added => added && withService(async s => {"
+        },
+        {
+          "reason": "Request stages are reported by the adapter's remote (onStage above), not by the tab.",
+          "from": "    if (message?.type === H.PROGRESS) {\n      // Stage reports from the Humble tab: counts only, kept in memory, shown in the Activity view.\n      if (!humbleTab(sender) || !H.STAGES.has(message.stage)) return false;\n      const n = v => Number.isInteger(v) && v >= 0 && v <= 1000 ? v : 0;\n      providerProgress = { stage: message.stage, done: n(message.done), total: n(message.total), at: Date.now() };\n      return false;\n    }\n    if (message?.type !== 'HCL_DL') return false;",
+          "to": "    if (message?.type !== 'FAN_DL') return false;"
+        },
+        {
+          "reason": "FAN's service name.",
+          "from": "  global.HumbleDownloadService = Object.freeze(",
+          "to": "  global.FanaticalDownloadService = Object.freeze("
+        }
+      ]
+    },
+    {
       "path": "tests/download-fixture.mjs",
       "source": "tests/download-fixture.mjs",
       "sourceSha256": "0d37279dcfde66dc536cf0c4ce479386ae78e97ce815426cb2e412c14652ac9c",

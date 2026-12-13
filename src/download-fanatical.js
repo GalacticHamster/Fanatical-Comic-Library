@@ -15,15 +15,25 @@
    - Every request names its tab. The focused tab is never used. A tab is used only while it is a
      Fanatical page in the container it registered from, and only when its signed-in account is the
      account associated with the saved library.
+   - The provider account is associated with a saved library only when a signed-in session reads an
+     order whose ID, saved order reference and purchase membership all agree with that library. An
+     association is never replaced by another account; only an explicit reset in the manager removes it.
    - Download-link requests are disabled, and no link host is accepted, until live validation
-     establishes Fanatical's link hosts (LINK_REQUESTS). The order-wide "download all" endpoint is
-     never used. */
+     establishes Fanatical's link hosts (LINK_REQUESTS). While disabled, the engine holds queued work
+     as a guarded preview (validation-disarmed). The order-wide "download all" endpoint is never used. */
 (function (global) {
   'use strict';
   const D = () => global.LibraryDownloads;
   const PROVIDER = 'fanatical', ROOT = 'Fanatical Library', ORIGIN = 'https://www.fanatical.com';
   // Release seam. Tests replace this exact line; release code keeps it.
   const LINK_REQUESTS = Object.freeze({ enabled: false, hosts: Object.freeze([]) });
+  // Development test packages list their local synthetic file server here; release packages list none.
+  const TEST_ORIGINS = Object.freeze([]);
+  // The only page allowed to send Download Manager requests. It is added with the manager's interface;
+  // until then no page can send them.
+  const MANAGER_PAGE = 'src/downloads.html';
+  // Messages from Fanatical tabs (registration) and the stages a provider request reports.
+  const READY = 'FAN_DL_PROVIDER_READY', STAGES = new Set(['reading', 'signing']);
 
   const OBJECT_ID = /^[0-9a-f]{24}$/u, DIGEST = /^[0-9a-f]{64}$/u, MD5 = /^[0-9a-f]{32}$/u;
   const KEY = /^[A-Za-z0-9][A-Za-z0-9:._~-]{0,199}$/u;
@@ -153,10 +163,17 @@
 
   // ------------------------------------------------------------ inventory
   // Purchases of the active saved account, from saved product records and their purchase origins.
-  const STATE_KEYS = Object.freeze({ fanaticalAccountId: null, fanaticalLibraryItems: [], fanaticalOrderNavigation: {} });
+  // fanaticalDownloadAccounts: saved account ID -> { digest, learnedAt, purchaseRef } (see storedAssociation).
+  const ACCOUNTS_KEY = 'fanaticalDownloadAccounts';
+  const STATE_KEYS = Object.freeze({ fanaticalAccountId: null, fanaticalLibraryItems: [], fanaticalOrderNavigation: {}, [ACCOUNTS_KEY]: {} });
+  // scope: { account } names the provider account associated with the saved account (null until
+  // learned). Files carry the digest they were admitted under (providerRef.account); sameScope
+  // compares the two, so files of another or a reset association are never offered.
+  const savedDigest = (state, accountId) => { const r = state?.[ACCOUNTS_KEY]?.[accountId]; return object(r) && DIGEST.test(r.digest ?? '') ? r.digest : null; };
+  const sameScope = (a, b) => object(a) && object(b) && DIGEST.test(a.account ?? '') && a.account === b.account;
   function inventory(state) {
     const accountId = typeof state?.fanaticalAccountId === 'string' && KEY.test(state.fanaticalAccountId) ? state.fanaticalAccountId : null;
-    if (!accountId) return { accountId: null, purchases: [] };
+    if (!accountId) return { accountId: null, scope: null, purchases: [] };
     const navigation = object(state.fanaticalOrderNavigation?.[accountId]) ? state.fanaticalOrderNavigation[accountId] : {};
     const purchases = new Map();
     for (const item of Array.isArray(state.fanaticalLibraryItems) ? state.fanaticalLibraryItems : []) {
@@ -173,10 +190,10 @@
             purchasedAt: typeof origin.purchaseDate === 'string' && Number.isFinite(Date.parse(origin.purchaseDate)) ? origin.purchaseDate : null, items: [] });
         }
         const p = purchases.get(purchaseId);
-        if (!p.items.some(i => i.itemId === itemId)) p.items.push({ itemId, title: text(item.title) || 'Untitled item', admitted: true });
+        if (!p.items.some(i => i.itemId === itemId)) p.items.push({ itemId, title: text(item.title) || 'Untitled item', contentType: CONTENT[item.mediaType] ?? 'unknown', admitted: true });
       }
     }
-    return { accountId, purchases: [...purchases.values()].sort((a, b) => a.purchaseId < b.purchaseId ? -1 : 1) };
+    return { accountId, scope: { account: savedDigest(state, accountId) }, purchases: [...purchases.values()].sort((a, b) => a.purchaseId < b.purchaseId ? -1 : 1) };
   }
 
   // ------------------------------------------------------------ account association
@@ -186,6 +203,43 @@
     if (!DIGEST.test(observed ?? '')) return fail('account-unavailable');
     if (saved) return saved === observed ? { ok: true, digest: saved, learned: false } : fail('account');
     return ownsOrder === true ? { ok: true, digest: observed, learned: true } : fail('account-unavailable');
+  }
+  // The association kept in extension storage, apart from the saved library (never in its backups or
+  // purchase sharing). set() never replaces an association with another account: it returns false.
+  function storedAssociation(area) {
+    const all = async () => { const v = (await area.get({ [ACCOUNTS_KEY]: {} }))[ACCOUNTS_KEY]; return object(v) ? v : {}; };
+    let tail = Promise.resolve();
+    const serial = work => { const run = tail.then(work); tail = run.catch(() => {}); return run; };
+    return {
+      get: async accountId => savedDigest({ [ACCOUNTS_KEY]: await all() }, accountId),
+      set: (accountId, digest, purchaseRef = null) => serial(async () => {
+        if (!KEY.test(accountId ?? '') || !DIGEST.test(digest ?? '')) return false;
+        const saved = await all(), current = savedDigest({ [ACCOUNTS_KEY]: saved }, accountId);
+        if (current) return current === digest;
+        await area.set({ [ACCOUNTS_KEY]: { ...saved, [accountId]: { digest, learnedAt: new Date().toISOString(), purchaseRef: DIGEST.test(purchaseRef ?? '') ? purchaseRef : null } } });
+        return true;
+      }),
+      remove: accountId => serial(async () => {
+        const saved = await all();
+        if (!Object.hasOwn(saved, accountId)) return false;
+        const { [accountId]: _, ...rest } = saved;
+        await area.set({ [ACCOUNTS_KEY]: rest });
+        return true;
+      })
+    };
+  }
+  // The saved order reference is the SHA-256 of the order ID (order-importer.mjs).
+  async function orderReference(orderId) {
+    const bytes = await global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(orderId)));
+    return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  // Whether an order read from Fanatical is the saved purchase: the exact order, its saved reference,
+  // complete, and listing the purchase's parent product with every saved product of the purchase.
+  async function orderAgreement(purchase, order) {
+    if (order?.id !== purchase.orderId || order.status !== 'COMPLETE' || await orderReference(order.id) !== purchase.purchaseRef) return { order: false, members: false };
+    const parent = order.items.find(i => i.id === purchase.parentId);
+    const listed = parent ? (Array.isArray(parent.products) ? parent.products : [parent]) : [];
+    return { order: true, members: Boolean(parent) && purchase.items.every(i => listed.some(p => p.id === i.itemId)) };
   }
 
   // ------------------------------------------------------------ admission and file roles
@@ -256,7 +310,7 @@
   // Runs page functions in registered tabs, paced, each tab checked before use. A tab signed out or
   // signed in to another account (another container or window) is skipped; the focused tab is never
   // consulted.
-  function createRemote({ tabs, scripting, session, spacingMs = 1000, timeoutMs = 20000, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
+  function createRemote({ tabs, windows = null, scripting, session, spacingMs = 1000, timeoutMs = 20000, onStage = null, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
     const KEY_TABS = 'fanaticalDownloadProviderTabs';
     const list = async () => { try { return (await session.get({ [KEY_TABS]: [] }))[KEY_TABS].filter(t => Number.isInteger(t?.tabId)); } catch { return []; } };
     const save = async v => { try { await session.set({ [KEY_TABS]: v.slice(0, 5) }); } catch { /* registrations are re-sent by pages */ } };
@@ -282,11 +336,23 @@
         return true;
       },
       async count() { let n = 0; for (const reg of await list()) if (await usable(reg)) n++; return n; },
+      // Brings the first usable registered tab forward, for the manager's "open Fanatical" action.
+      async focus() {
+        for (const reg of await list()) {
+          if (!await usable(reg) || !tabs.update) continue;
+          let tab;
+          try { tab = await tabs.update(reg.tabId, { active: true }); } catch { continue; }
+          if (Number.isInteger(tab?.windowId)) await windows?.update?.(tab.windowId, { focused: true })?.catch?.(() => {});
+          return true;
+        }
+        return false;
+      },
       // expected: the associated account digest, or null when none is recorded yet.
       async call(func, args, expected) {
         let refused = null;
         for (const reg of await list()) {
           if (!await usable(reg)) { await save((await list()).filter(t => t.tabId !== reg.tabId)); continue; }
+          try { onStage?.(func === requestLinkInPage ? 'signing' : 'reading'); } catch { /* progress is advisory */ }
           const reply = await paced(() => run(reg, func, args));
           if (!object(reply)) { await save((await list()).filter(t => t.tabId !== reg.tabId)); continue; }
           const otherAccount = expected && typeof reply.account === 'string' && reply.account !== expected;
@@ -325,16 +391,23 @@
         entry = { at: now(), ...valid };
         cache.set(purchase.orderId, entry);
       }
-      if (entry.order.id !== purchase.orderId || entry.order.status !== 'COMPLETE') return fail('order-mismatch');
-      const link = associate({ saved, observed: entry.account, ownsOrder: true });
+      const agreement = await orderAgreement(purchase, entry.order);
+      if (!agreement.order) return fail('order-mismatch');
+      // The saved library may have changed while the order was read.
+      const current = inventory(await state()), still = current.purchases.find(p => p.purchaseId === purchaseId);
+      if (current.accountId !== accountId || still?.orderId !== purchase.orderId) return fail('account');
+      // Only an order that agrees with the saved purchase in full can establish the association.
+      if (!saved && DIGEST.test(entry.account ?? '') && !agreement.members) return fail('order-mismatch');
+      const link = associate({ saved, observed: entry.account, ownsOrder: agreement.members });
       if (!link.ok) return link;
-      if (link.learned) await association.set(accountId, link.digest);
+      if (link.learned && await association.set(accountId, link.digest, purchase.purchaseRef) !== true) return fail('account');
       return { ok: true, record: admit({ purchase, order: entry.order, accountId, accountDigest: link.digest, observedAt }) };
     };
   }
 
   // ------------------------------------------------------------ download links
   function allowUrl(url) {
+    if (url instanceof URL && TEST_ORIGINS.includes(url.origin) && !url.username && !url.password) return true;
     if (!(url instanceof URL) || url.protocol !== 'https:' || url.port !== '' || url.username || url.password) return false;
     return LINK_REQUESTS.hosts.some(h => url.hostname === h || url.hostname.endsWith('.' + h));
   }
@@ -349,7 +422,8 @@
     return {
       id: PROVIDER, allowUrl,
       async acquire(item) {
-        if (!LINK_REQUESTS.enabled) return fail('link-requests-disabled');
+        // A guarded preview: the engine holds the work (download-core.js) without using its attempts.
+        if (!LINK_REQUESTS.enabled) return fail('validation-disarmed');
         const ref = item?.file?.providerRef, inv = inventory(await state());
         if (!object(ref) || inv.accountId !== item.accountId) return fail('account');
         const purchase = inv.purchases.find(p => p.purchaseRef === ref.purchaseRef && p.parentId === ref.parentId);
@@ -372,6 +446,6 @@
     };
   }
 
-  global.FanaticalDownloads = Object.freeze({ PROVIDER, ROOT, ORIGIN, STATE_KEYS, LIMITS, archiveMediaFormat, contentTypeOf, readOrderInPage, requestLinkInPage,
-    validOrderReply, inventory, associate, admit, registrationOf, createRemote, createReader, allowUrl, linkPath, backgroundProvider });
+  global.FanaticalDownloads = Object.freeze({ PROVIDER, ROOT, ORIGIN, MANAGER_PAGE, READY, STAGES, STATE_KEYS, ACCOUNTS_KEY, LIMITS, LINK_REQUESTS, archiveMediaFormat, contentTypeOf, readOrderInPage, requestLinkInPage,
+    validOrderReply, inventory, sameScope, associate, storedAssociation, orderReference, orderAgreement, admit, registrationOf, createRemote, createReader, allowUrl, linkPath, backgroundProvider });
 })(globalThis);
