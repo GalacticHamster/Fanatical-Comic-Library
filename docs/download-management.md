@@ -1,8 +1,9 @@
 # Download management (in development)
 
 Fanatical Library is gaining an optional Download Manager for DRM-free files in saved purchases. It is
-not yet part of the extension package: no page, permission or background wiring exists. This document
-records the architecture and the rules later phases must follow.
+not yet part of the extension package: the modules and the Fanatical adapter exist, but no page,
+permission or background wiring does. This document records the architecture and the rules later
+phases must follow.
 
 ## Reference implementation and parity
 
@@ -36,7 +37,8 @@ Planned provider-specific differences:
 | `src/download-backup.js`, `src/download-backup-access.js` | HB, unchanged | Backup recognition, coverage, folder access |
 | `src/download-hash.js`, `src/download-verify-worker.js` | HB, unchanged | Incremental MD5/SHA-1 and the checksum worker |
 | `src/download-history.js` | HB, unchanged | Portable download history |
-| Fanatical adapter, background wiring, manager pages | FAN (later phases) | Inventory, admission, link requests, message routing, UI |
+| `src/download-fanatical.js` | FAN | Inventory, order reading, admission, file roles, account association, tab binding, link requests |
+| Background wiring, manager pages | FAN (later phases) | Message routing, storage, permission lifecycle, UI |
 
 HB's `download-migrate.js` is not used: FAN has no earlier download store.
 
@@ -109,10 +111,43 @@ Evidence classes: **observed** (read-only structure of a real account, 2026-12-1
   and never planned. Size checks and checksum verification stay separate, and a file without a
   checksum is matched by size only, as in HB. A changed MD5 or size is a new provider version.
 
-`tests/download-fanatical-reference.mjs` states these rules for tests;
+`src/download-fanatical.js` implements these rules. `tests/download-fanatical-reference.mjs` is an
+independent test-only statement of the same mapping; the adapter's output must equal it on every
+fixture, apart from admission (refunded or removed products are not accessible).
 `tests/fixtures/fanatical-downloads/` holds synthetic fixtures labelled by evidence class.
 
+## Fanatical adapter
+
+- **Inventory:** purchases of the active saved account from `fanaticalLibraryItems` purchase origins,
+  with the order ID from `fanaticalOrderNavigation`. Only provider object IDs are accepted.
+- **Page functions:** `readOrderInPage` and `requestLinkInPage` run in Fanatical's page (MAIN world). The
+  session token stays there. They return allowlisted fields, the result of a bounded request (20 s),
+  and `SHA-256("fanatical-account:" + provider user ID)` as the account digest. A key is tested for
+  presence only. The background rebuilds every reply field by field and refuses oversized replies.
+- **Tabs:** a Fanatical content script in a top frame registers its tab and container
+  (`cookieStoreId`). Requests go to registered tabs in turn, at least 1 s apart. Before each request
+  the tab must still be a Fanatical page in the same container and not discarded. A tab whose signed-in
+  account is not the associated account, or that is signed out, is skipped; one that cannot see the
+  order is skipped while other tabs remain. The focused tab is never queried.
+- **Account association:** learned once, when a signed-in session reads an order of the saved library,
+  and stored per saved account. Afterwards another account's tab is refused (`account`).
+- **Resolutions:** `verified`; `no-direct-download` (no downloads, key products, samples only);
+  `not-accessible` (refunded or removed); `missing-at-provider`; `not-in-library`; `unresolved`
+  (no order reference saved, or no usable file). A wrong or incomplete order is `order-mismatch`.
+- **Provider codes:** 401/403 `signin`; 429 `rate-limited` with Retry-After; 404 `not-found`; 408/5xx,
+  network and timeouts `transient`; other replies `incompatible`; an unverified email
+  `account-unavailable` with reason `email-unverified` (link requests only).
+- **Link requests:** `LINK_REQUESTS` is disabled with no allowed hosts, so `acquire` returns
+  `link-requests-disabled` without contacting Fanatical, and `allowUrl` accepts nothing. Enabled, a
+  request re-checks the saved purchase, its order reference and the associated account. It accepts
+  only an HTTPS link without credentials or a port, on an allowed host, whose provider key names the
+  requested file. Only `/api/user/download/{orderId}/{fileId}` is ever built.
+
 ## Boundaries for later phases
+
+Phase 3 wires the adapter into the service worker and updates its header comment: the adapter's page
+functions become the second main-world execution beside the importer.
+
 
 - Manager requests are accepted only from FAN's own extension pages, never through
   `onMessageExternal`; companion configuration never grants download access, and download records

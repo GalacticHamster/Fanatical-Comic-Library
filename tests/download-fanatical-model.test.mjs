@@ -1,14 +1,20 @@
 // The provider-neutral planner and file model with Fanatical data shapes: purchase identity, archives,
-// audio formats, missing metadata and provider changes. Uses the reference mapping in
-// download-fanatical-reference.mjs; the Fanatical adapter must follow the same rules.
+// audio formats, missing metadata and provider changes, using the production Fanatical adapter
+// (src/download-fanatical.js) on the synthetic fixtures.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {load, copy} from './download-fixture.mjs';
-import {fixture, filesOf, purchaseOf, archiveMediaFormat} from './download-fanatical-reference.mjs';
+import {copy} from './download-fixture.mjs';
+import {fixture, purchaseOf} from './download-fanatical-reference.mjs';
+import {adapter, adapterFiles} from './download-fanatical-harness.mjs';
 
-const ctx = load(['download-store.js', 'download-paths.js', 'download-core.js']), D = ctx.LibraryDownloads, P = ctx.LibraryDownloadPaths;
-const ORG = P.normalizeOrganization({root: 'Fanatical Library'});
-const normalized = order => copy(filesOf(order, {hash: P.hash}).map(f => D.normalizeFile(f)));
+const ctx = adapter(), D = ctx.LibraryDownloads, P = ctx.LibraryDownloadPaths, F = ctx.FanaticalDownloads, archiveMediaFormat = F.archiveMediaFormat;
+const ORG = P.normalizeOrganization({root: F.ROOT});
+// Adapter output for every fixture, keyed by the order's content.
+const admitted = new Map();
+for (const f of fixture('manifest.json').fixtures.filter(f => f.file !== 'observed-orders-list.json')) {
+  const order = fixture(f.file); admitted.set(JSON.stringify(order), await adapterFiles(F, order));
+}
+const normalized = order => copy(admitted.get(JSON.stringify(order)) ?? []);
 function pathsFor(orders) {
   const paths = new Map();
   for (const order of orders) for (const item of order.items) {
@@ -66,7 +72,7 @@ test('archives are excluded by default and planned only when selected; they neve
   assert.equal(everything.excluded.filter(x => x.reason === 'aggregate-not-selected').length, 2, 'All available keeps every edition, not archives');
   const selectable = planOf([order], {policy: {mode: 'all', aggregates: true}});
   assert.deepEqual(names(included(selectable)).filter(n => n.endsWith('.zip')), ['synthetic_series_all_issues_cbz.zip', 'synthetic_series_all_issues_pdf.zip']);
-  assert.equal(D.normalizeFile({...filesOf(order, {hash: P.hash})[0], aggregate: false}).aggregate, undefined, 'ordinary files carry no archive flag');
+  assert.equal(D.normalizeFile({...files.find(f => !f.aggregate), aggregate: false}).aggregate, undefined, 'ordinary files carry no archive flag');
 });
 
 test('samples are never files; key-product downloads are supplements; video groups are the videos', () => {

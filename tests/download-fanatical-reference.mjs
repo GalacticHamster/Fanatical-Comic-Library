@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Galactic Hamster
 // Test-only reference model of how Fanatical order data maps onto the provider-neutral download file
-// model (src/download-core.js). It states the identity and role rules the Fanatical adapter must
-// follow (docs/download-management.md), so the neutral modules can be tested against them before
-// the adapter exists. It is not loaded by the extension.
+// model (src/download-core.js): the identity and role rules in docs/download-management.md, written
+// independently of the adapter. tests/download-fanatical.test.mjs requires the production adapter
+// (src/download-fanatical.js) to produce the same files on every fixture. Not loaded by the extension.
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 
