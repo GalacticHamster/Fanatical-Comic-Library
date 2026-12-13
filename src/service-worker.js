@@ -306,23 +306,42 @@ async function commitCompleteScan({scan,tab,stored,fullScan,scanHistoryMissing,p
 
 /* Public endpoint fetches also run as Fanatical-page requests. This avoids
  * site/WAF differences between a content-script fetch and the page's SPA
- * fetches. Unlike the importer, this endpoint requires no token. */
-async function fetchPublicBundleInPage(path) {
-  const response = await fetch(path, { method: 'GET', credentials: 'same-origin', headers: { accept: 'application/json' } });
-  if (!response.ok) throw new Error('Fanatical bundle data is unavailable.');
-  return response.json();
+ * fetches. Unlike the importer, this endpoint requires no token. The page
+ * function reports an outcome instead of throwing, and stops after timeoutMs. */
+async function fetchPublicBundleInPage(path, timeoutMs) {
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(path, { method: 'GET', credentials: 'same-origin', headers: { accept: 'application/json' }, signal: controller.signal });
+    if (!response.ok) { try { await response.body?.cancel(); } catch { /* nothing is read from an error reply */ } return { ok: false, code: 'unavailable' }; }
+    const data = await response.json();
+    return data && typeof data === 'object' ? { ok: true, data } : { ok: false, code: 'unavailable' };
+  } catch { return { ok: false, code: controller.signal.aborted ? 'timeout' : 'unavailable' }; }
+  finally { clearTimeout(timer); }
 }
+const PUBLIC_BUNDLE_TIMEOUT_MS = 20000;
+const PUBLIC_BUNDLE_ERRORS = Object.freeze({
+  sender: 'Fanatical Library loads bundle details only for the Fanatical page that asks for them.',
+  timeout: 'Fanatical took too long to send this bundle\'s details. Reload the page to try again.',
+  unavailable: 'Fanatical bundle details are unavailable. Reload the page to try again.'
+});
+// A bundle request comes from Fanatical Library's own content script in the top frame of a Fanatical tab.
+const isPublicBundleSender = sender => sender?.id === chrome.runtime.id && sender?.frameId === 0 && Number.isInteger(sender?.tab?.id) &&
+  isFanaticalUrl(sender?.url) && (sender.tab.url === undefined || isFanaticalUrl(sender.tab.url));
 
 function isPublicBundlePath(path) {
   return /^\/api\/(?:products-group|pick-and-mix)\/[a-z0-9-]+\/en$/iu.test(String(path ?? ''));
 }
 
-async function fetchPublicBundle(path) {
+// Runs in the tab that asked, never in whichever tab has focus.
+async function fetchPublicBundle(path, tabId) {
   if (!isPublicBundlePath(path)) throw new Error('Unsupported Fanatical bundle endpoint.');
-  const tab = await activeFanaticalTab();
-  const result = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: fetchPublicBundleInPage, args: [path] });
-  if (!result?.[0]?.result || typeof result[0].result !== 'object') throw new Error('Fanatical bundle data is unavailable.');
-  return result[0].result;
+  if (!Number.isInteger(tabId)) throw new Error(PUBLIC_BUNDLE_ERRORS.sender);
+  let result;
+  try { result = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: fetchPublicBundleInPage, args: [path, PUBLIC_BUNDLE_TIMEOUT_MS] }); }
+  catch { throw new Error(PUBLIC_BUNDLE_ERRORS.unavailable); }
+  const outcome = result?.[0]?.result;
+  if (outcome?.ok === true && outcome.data && typeof outcome.data === 'object') return outcome.data;
+  throw new Error(PUBLIC_BUNDLE_ERRORS[outcome?.code === 'timeout' ? 'timeout' : 'unavailable']);
 }
 
 let purchaseScan = null, purchaseScanMode = null;
@@ -383,7 +402,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message?.type === 'FANATICAL_GET_PUBLIC_BUNDLE') {
-    fetchPublicBundle(message.path).then((bundle) => sendResponse({ ok: true, bundle })).catch((error) => sendResponse({ ok: false, error: String(error?.message ?? 'Bundle data is unavailable.') }));
+    if (!isPublicBundleSender(_sender)) { sendResponse({ ok: false, error: PUBLIC_BUNDLE_ERRORS.sender }); return false; }
+    fetchPublicBundle(message.path, _sender.tab.id).then((bundle) => sendResponse({ ok: true, bundle })).catch((error) => sendResponse({ ok: false, error: String(error?.message ?? 'Bundle data is unavailable.') }));
     return true;
   }
   return false;
