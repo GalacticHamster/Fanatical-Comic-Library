@@ -260,7 +260,7 @@ Compatible builds automatically pair using the existing `fanatical-library@galac
 
 ### Automated checks
 
-Run `npm test` for parser, matching, privacy, scan safety, backup validation and options
+Run `npm test` (Node 20 or later) for parser, matching, privacy, scan safety, backup validation and options
 behavior tests. Run `npm run browser-check` for real-DOM checks in isolated
 headless Chrome profiles, using mock data on localhost (no signed-in session).
 Set `CHROME_PATH` if Chrome is not installed at its usual Windows path.

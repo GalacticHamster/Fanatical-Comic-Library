@@ -18,7 +18,7 @@ The priority overlay is in memory for the current match objects. The determinist
 
 ## Verification
 
-Run node --test --test-concurrency=1 tests for normal unit checks. tests/bundle-match-context.test.mjs covers the real example, local exact purchases, missing exact companions, duplicates, formats, editions, issues/collections, components, account references, reviewed decisions, incomplete context, determinism, idempotence and session isolation.
+Run npm test -- --test-concurrency=1 for normal unit checks. tests/bundle-match-context.test.mjs covers the real example, local exact purchases, missing exact companions, duplicates, formats, editions, issues/collections, components, account references, reviewed decisions, incomplete context, determinism, idempotence and session isolation.
 
 Run node tests/bundle-context-acceptance.mjs PRE_CHANGE_COMMIT for exact authoritative-result comparisons and the 1,000-offer timing control. Run node tests/bundle-context-browser.mjs and the same command with --firefox for actual synthetic bundle rendering and badge explanations. --baseline=COMMIT records the pre-change view. Outputs use ignored audit-artifacts/bundle-match-context. All browser tests use disposable profiles and local synthetic data.
 
