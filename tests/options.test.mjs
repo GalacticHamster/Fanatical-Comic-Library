@@ -783,3 +783,33 @@ test('reviewing a reminder keeps expanded Library rows open', async () => {
   assert.equal(details().open, true, 'the expanded row is still open');
   assert.equal(ui.get('#library-preview').children.find(row => row.children[0].children[0].textContent.startsWith('Other game')).children[0].open === true, false);
 });
+
+test('Download Manager links: one per downloadable title purchase and per downloadable purchase in an order, as in Humble Library', async () => {
+  const account = '11111111-1111-4111-8111-111111111111', ref = 'c'.repeat(64), keyRef = 'd'.repeat(64);
+  const bundle = '5f00000000000000000000b1', ebook = '5f00000000000000000000e1', comic = '5f00000000000000000000c1', game = '5f00000000000000000000a9';
+  const origin = (purchaseRef, sourceItemId, title, formats) => ({purchaseRef, purchaseDate:'2026-10-01', quantity:1, bundle:{sourceItemId, title}, ...(formats ? {formats} : {})});
+  const rows = [
+    {...item('Synthetic comic', comic), mediaType:'comic', purchaseOrigins:[origin(ref, bundle, 'Synthetic comics bundle', ['cbz','pdf']), origin(keyRef, game, 'Synthetic key order', [])]},
+    {...item('Synthetic ebook', ebook), mediaType:'book', purchaseOrigins:[origin(ref, ebook, 'Synthetic ebook', ['epub'])]},
+    {...item('Synthetic game', game), purchaseOrigins:[origin(keyRef, game, 'Synthetic game', [])]}
+  ];
+  const ui = await optionsHarness({fanaticalAccountId:account, fanaticalLibraryItems:rows});
+  const links = node => [node, ...(node.children ?? [])].flatMap(child => child === node ? (child.href?.startsWith('downloads.html') ? [child] : []) : links(child));
+  await ui.input('#library-search','Synthetic comic');
+  const [details] = ui.get('#library-preview').children[0].children;
+  const titleLinks = links(details);
+  assert.deepEqual(titleLinks.map(l => [l.textContent, l.href]), [['Download files', `downloads.html?purchase=${ref}%3A${bundle}&title=${comic}&account=${account}`]], 'a key purchase has no Download Manager link');
+  assert.equal(titleLinks[0].target, '_blank');
+  await ui.input('#library-search','');
+  const groups = ui.get('#library-view-groups'); groups.checked = true;
+  await ui.change('#library-view-groups');
+  const perOrder = [];
+  for (const node of ui.get('#library-preview').children.map(row => row.children[0])) { node.open = true; await node.listeners.toggle(); perOrder.push(links(node).map(l => [l.textContent, l.href, l['aria-label']]).sort()); }
+  assert.deepEqual(perOrder.sort((a, b) => b.length - a.length), [[
+    ['Download purchase', `downloads.html?purchase=${ref}%3A${bundle}&account=${account}`, 'Download purchase — Synthetic comics bundle'],
+    ['Download purchase', `downloads.html?purchase=${ref}%3A${ebook}&account=${account}`, 'Download purchase — Synthetic ebook']], []], 'one link per downloadable purchase; an order of keys only has none');
+});
+
+test('the popup and Options link to the Download Manager, as in Humble Library', () => {
+  for (const page of ['popup.html', 'options.html']) assert.match(fs.readFileSync(new URL('../src/' + page, import.meta.url), 'utf8'), /<a href="downloads\.html" target="_blank" rel="noopener">Download Manager<\/a>/u, page);
+});

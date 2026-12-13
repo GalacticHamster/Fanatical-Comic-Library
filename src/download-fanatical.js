@@ -29,8 +29,7 @@
   const LINK_REQUESTS = Object.freeze({ enabled: false, hosts: Object.freeze([]) });
   // Development test packages list their local synthetic file server here; release packages list none.
   const TEST_ORIGINS = Object.freeze([]);
-  // The only page allowed to send Download Manager requests. It is added with the manager's interface;
-  // until then no page can send them.
+  // The only page allowed to send Download Manager requests: the packaged manager page.
   const MANAGER_PAGE = 'src/downloads.html';
   // Messages from Fanatical tabs (registration) and the stages a provider request reports.
   const READY = 'FAN_DL_PROVIDER_READY', STAGES = new Set(['reading', 'signing']);
@@ -193,7 +192,9 @@
         if (!p.items.some(i => i.itemId === itemId)) p.items.push({ itemId, title: text(item.title) || 'Untitled item', contentType: CONTENT[item.mediaType] ?? 'unknown', admitted: true });
       }
     }
-    return { accountId, scope: { account: savedDigest(state, accountId) }, purchases: [...purchases.values()].sort((a, b) => a.purchaseId < b.purchaseId ? -1 : 1) };
+    return { accountId, scope: { account: savedDigest(state, accountId) },
+      // By purchase name, as Humble Library's inventory: the manager's Purchase name sort relies on it.
+      purchases: [...purchases.values()].sort((a, b) => String(a.title ?? '').localeCompare(String(b.title ?? '')) || (a.purchaseId < b.purchaseId ? -1 : 1)) };
   }
 
   // ------------------------------------------------------------ account association
@@ -281,7 +282,8 @@
                 contentType, format, label: entry.name || null, fileName,
                 expectedSize: Number.isSafeInteger(f.size) && f.size >= 0 ? f.size : null, checksums: md5 ? { md5 } : {},
                 supplemental: role === 'supplement', ...(role === 'aggregate' ? { aggregate: true } : {}), observedAt,
-                providerRef: { purchaseRef: purchase.purchaseRef, parentId: purchase.parentId, productId: inv.itemId, downloadId: entry.id, fileId: f.id, account: accountDigest }
+                // position: the file's place in Fanatical's order listing, so the manager lists files in that order.
+                providerRef: { purchaseRef: purchase.purchaseRef, parentId: purchase.parentId, productId: inv.itemId, downloadId: entry.id, fileId: f.id, account: accountDigest, position: Math.max(0, listed.indexOf(p)) * 10000 + produced.length }
               }));
             } catch { problems.push('invalid-file'); }
           }
@@ -405,6 +407,10 @@
     };
   }
 
+  // Files of one purchase in Fanatical's listing order (providerRef.position), then by key. HB's keys carry
+  // Humble's order; Fanatical's keys are stable hashes, so the position is kept beside them.
+  const listingOrder = (a, b) => (a?.providerRef?.position ?? 0) - (b?.providerRef?.position ?? 0) || (a.fileKey < b.fileKey ? -1 : a.fileKey > b.fileKey ? 1 : 0);
+
   // ------------------------------------------------------------ download links
   function allowUrl(url) {
     if (url instanceof URL && TEST_ORIGINS.includes(url.origin) && !url.username && !url.password) return true;
@@ -447,5 +453,5 @@
   }
 
   global.FanaticalDownloads = Object.freeze({ PROVIDER, ROOT, ORIGIN, MANAGER_PAGE, READY, STAGES, STATE_KEYS, ACCOUNTS_KEY, LIMITS, LINK_REQUESTS, archiveMediaFormat, contentTypeOf, readOrderInPage, requestLinkInPage,
-    validOrderReply, inventory, sameScope, associate, storedAssociation, orderReference, orderAgreement, admit, registrationOf, createRemote, createReader, allowUrl, linkPath, backgroundProvider });
+    validOrderReply, inventory, sameScope, listingOrder, associate, storedAssociation, orderReference, orderAgreement, admit, registrationOf, createRemote, createReader, allowUrl, linkPath, backgroundProvider });
 })(globalThis);

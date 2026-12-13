@@ -86,6 +86,11 @@
           "count": 2,
           "from": "'Waiting for the Humble Library sync to finish. Downloads will continue automatically.'",
           "to": "'Waiting for the Fanatical purchase scan to finish. Downloads will continue automatically.'"
+        },
+        {
+          "reason": "Plans list a purchase's files in the provider's listing order when the adapter records it (providerRef.position; Fanatical's identifiers are hashes). Files without a position, such as HB's, keep identifier order.",
+          "from": "cmp(a.purchaseId, b.purchaseId) || cmp(a.itemId, b.itemId) || cmp(a.fileKey, b.fileKey)",
+          "to": "cmp(a.purchaseId, b.purchaseId) || (a.providerRef?.position ?? 0) - (b.providerRef?.position ?? 0) || cmp(a.itemId, b.itemId) || cmp(a.fileKey, b.fileKey)"
         }
       ]
     },
@@ -291,6 +296,256 @@
           "reason": "FAN's service name.",
           "from": "  global.HumbleDownloadService = Object.freeze(",
           "to": "  global.FanaticalDownloadService = Object.freeze("
+        },
+        {
+          "reason": "A title's files are listed in Fanatical's listing order.",
+          "from": "return rows.filter(f => f.itemId === itemId && H.sameScope(inv.scope, f.providerRef)).map(",
+          "to": "return rows.filter(f => f.itemId === itemId && H.sameScope(inv.scope, f.providerRef)).sort(H.listingOrder).map("
+        },
+        {
+          "reason": "Archives of all editions are off by default but selectable (D2): the list of selectable files includes them.",
+          "from": "policy: { ...preference, mode: 'all', formatModes: {}, supplemental: true }",
+          "to": "policy: { ...preference, mode: 'all', formatModes: {}, supplemental: true, aggregates: true }"
+        },
+        {
+          "reason": "The page labels archives of all editions.",
+          "from": "supplemental: f.supplemental, hasChecksum:",
+          "to": "supplemental: f.supplemental, aggregate: f.aggregate === true, hasChecksum:"
+        },
+        {
+          "reason": "The page labels archives and leaves them out of the preferred format choice.",
+          "from": "contentType: f.contentType, supplemental: f.supplemental, stale: Boolean(f.staleSince) }));",
+          "to": "contentType: f.contentType, supplemental: f.supplemental, ...(f.aggregate === true ? { aggregate: true } : {}), stale: Boolean(f.staleSince) }));"
+        }
+      ]
+    },
+    {
+      "path": "src/downloads-backup.js",
+      "source": "downloads-backup.js",
+      "sourceSha256": "7c56934c6665479642d7fa18626709c7f31fdd9a313b486fe0e2c17825a5aa75",
+      "differences": [
+        {
+          "reason": "Fanatical wording and names: every Humble is Fanatical (applied first, so it reverses last).",
+          "from": "Humble",
+          "to": "Fanatical",
+          "count": 20
+        },
+        {
+          "reason": "Fanatical: purchases come from FAN's purchase scan.",
+          "from": "'Sync your Fanatical Library first.'",
+          "to": "'Scan your Fanatical purchases first.'"
+        },
+        {
+          "reason": "Fanatical wording.",
+          "from": "with your Fanatical Library…",
+          "to": "with your saved Fanatical purchases…"
+        }
+      ]
+    },
+    {
+      "path": "src/downloads.js",
+      "source": "downloads.js",
+      "sourceSha256": "b21f8e397a9cee35d8c11d88bd41bf92a45911333c5c9fb5780aac16957d84b3",
+      "differences": [
+        {
+          "reason": "Fanatical wording and names: every Humble is Fanatical (applied first, so it reverses last).",
+          "from": "Humble",
+          "to": "Fanatical",
+          "count": 47
+        },
+        {
+          "reason": "FAN's manager message.",
+          "from": "type: 'HCL_DL'",
+          "to": "type: 'FAN_DL'"
+        },
+        {
+          "reason": "FAN's main folder before saved preferences load (the path module's default root is HB's).",
+          "from": "let shown = P.normalizeOrganization(), previewTimer;",
+          "to": "let shown = P.normalizeOrganization({ root: 'Fanatical Library' }), previewTimer;"
+        },
+        {
+          "reason": "Fanatical: purchases come from FAN's purchase scan.",
+          "from": "'not-in-library': 'Sync the Fanatical Library to check this title'",
+          "to": "'not-in-library': 'Rescan your Fanatical purchases to check this title'"
+        },
+        {
+          "reason": "Fanatical sells music and sound effects (content type audio).",
+          "from": "audiobook: 'Audiobooks', game: 'Games',",
+          "to": "audiobook: 'Audiobooks', audio: 'Audio', game: 'Games',"
+        },
+        {
+          "reason": "Fanatical provider states: a registered Fanatical tab, the purchase scan, the linked account, an unverified email, and link requests that this version does not make yet.",
+          "from": "    'provider-unavailable': 'Reload your signed-in Fanatical Library tab, then check the connection again. If it is still not found, open Fanatical Library in a new tab.',\n    'library-sync': 'Waiting for the Fanatical Library sync to finish. Downloads will continue automatically.',\n    signin: 'Sign in to Fanatical in your existing Library tab, then check again.', account: 'Switch the Fanatical tab to the account associated with this saved library, then check again.',\n    'account-unavailable': 'Fanatical did not identify the account. Confirm the signed-in account if it matches this saved library.',\n    incompatible: 'Fanatical’s file information could not be read. Reload the Fanatical Library tab, then check again. If it persists, save a compatibility report in Preferences.',\n    'download-action-unavailable': 'Fanatical did not provide a usable download action. File information may already be saved. Retry getting links, or save a compatibility report in Preferences if it keeps happening.',\n    'validation-disarmed': 'This guarded preview allows review of cached plans. Live Fanatical requests and transfers are disabled.',\n    'rate-limited': 'Fanatical asked for fewer requests. Work will continue after a pause.',",
+          "to": "    'provider-unavailable': 'Reload your signed-in Fanatical tab, then check the connection again. If it is still not found, open Fanatical in a new tab.',\n    'library-sync': 'Waiting for the Fanatical purchase scan to finish. Downloads will continue automatically.',\n    signin: 'Sign in to Fanatical in your open Fanatical tab, then check again.', account: 'Switch the Fanatical tab to the account linked to this saved library, then check again.',\n    'account-unavailable': 'Fanatical did not confirm the signed-in account, or its email address is not verified yet. Verify your Fanatical email if needed, reload the Fanatical tab, then check again.',\n    incompatible: 'Fanatical’s file information could not be read. Reload the Fanatical tab, then check again. If it persists, save a compatibility report in Preferences.',\n    'download-action-unavailable': 'Fanatical did not provide a usable download link. File information may already be saved. Retry getting links, or save a compatibility report in Preferences if it keeps happening.',\n    'validation-disarmed': 'You can review download plans. This version does not request Fanatical download links yet, so transfers do not start.',\n    'rate-limited': 'Fanatical asked for fewer requests. Work will continue after a pause.',"
+        },
+        {
+          "reason": "Fanatical: purchases come from FAN's purchase scan.",
+          "from": "'Sync your Fanatical Library to find direct downloads. Older orders alone cannot authorize downloads.'",
+          "to": "'Scan your Fanatical purchases with the importer on Fanatical’s Orders page to find direct downloads.'"
+        },
+        {
+          "reason": "Fanatical wording.",
+          "from": "'Saved account · ' + (next.accountLabel || 'Fanatical Library') : 'No synced Fanatical account'",
+          "to": "'Saved account · ' + (next.accountLabel || 'Fanatical Library') : 'No scanned Fanatical account'"
+        },
+        {
+          "reason": "A Fanatical example purchase for the destination preview.",
+          "from": "const purchase = { title: \"Fanatical Comics Bundle: Kurt Busiek's Astro City: The 30th Anniversary by Image Comics\", purchasedAt: '2026-10-28T00:00:00Z', itemKinds: { comic: 2 } };\n      const file = { fileKey: 'example', itemTitle: 'Astro City Volume 1', fileName: 'Astro City Volume 1.pdf', contentType: 'comic' };",
+          "to": "const purchase = { title: 'Comics Mega Bundle', purchasedAt: '2026-10-28T00:00:00Z', itemKinds: { comic: 2 } };\n      const file = { fileKey: 'example', itemTitle: 'Comic Volume 1', fileName: 'Comic Volume 1.pdf', contentType: 'comic' };"
+        },
+        {
+          "reason": "Fanatical identifies the account from the session; an unidentified account is a connection retry, not a confirmation.",
+          "from": "    if (code === 'account-unavailable') return ['Confirm same Fanatical account', async () => {\n      if (!confirm('Confirm the signed-in Fanatical account matches this saved library?')) return;\n      await request('confirm-provider-account', {expectedAccount: account(), confirmed: true});\n      await retryDownloadBlock(code, preparation);\n    }];\n    if (code === 'disk-full')",
+          "to": "    if (code === 'disk-full')"
+        },
+        {
+          "reason": "Fanatical identifies the account from the session; an unidentified account is a connection retry.",
+          "from": "if (['provider-unavailable', 'signin', 'account', 'incompatible'].includes(code)) {",
+          "to": "if (['provider-unavailable', 'signin', 'account', 'account-unavailable', 'incompatible'].includes(code)) {"
+        },
+        {
+          "reason": "Fanatical's order page.",
+          "from": "await chrome.tabs.create({ url: 'https://www.humblebundle.com/home/library' });",
+          "to": "await chrome.tabs.create({ url: 'https://www.fanatical.com/en/orders' });"
+        },
+        {
+          "reason": "Fanatical: an archive of all editions is optional and labelled.",
+          "from": "make('small', { textContent: r.format.toUpperCase() + ' · ' + bytes(r.expectedSize) + (r.supplemental ? ' · Supplement' : '') +",
+          "to": "make('small', { textContent: r.format.toUpperCase() + ' · ' + bytes(r.expectedSize) + (r.aggregate ? ' · Archive of all editions' : r.supplemental ? ' · Supplement' : '') +"
+        },
+        {
+          "reason": "Fanatical: an archive of all editions is labelled in the title's file list.",
+          "from": "checkbox(f.fileName + ' · ' + bytes(f.expectedSize) + (f.stale ? ' · Earlier information' : ''),",
+          "to": "checkbox(f.fileName + ' · ' + bytes(f.expectedSize) + (f.aggregate ? ' · Archive of all editions' : '') + (f.stale ? ' · Earlier information' : ''),"
+        },
+        {
+          "reason": "Fanatical: an order saved by an older version has no order reference until a rescan.",
+          "from": "unresolved: 'File details could not be verified' };",
+          "to": "unresolved: 'File details could not be verified. If this purchase was saved by an older version, rescan your Fanatical purchases' };"
+        },
+        {
+          "reason": "Fanatical: the notice offers a reset when the tab is signed in to another account.",
+          "from": "$('dl-account-confirmation').hidden = !status.activeAccount || ![status.blocked?.reason, d?.paused?.reason].includes('account-unavailable');",
+          "to": "$('dl-account-confirmation').hidden = !status.activeAccount || ![status.blocked?.reason, d?.paused?.reason].includes('account');"
+        },
+        {
+          "reason": "Fanatical's account recovery is a confirmed reset of the linked account.",
+          "from": "  click('dl-confirm-account', async () => {\n    await request('confirm-provider-account', {expectedAccount: account(), confirmed: true});\n    text('dl-message', 'Account confirmation saved. Resume the file check, or retry the waiting download.');\n  });\n  click('dl-forget-account', async () => {\n    await request('confirm-provider-account', {expectedAccount: account(), confirmed: false});\n    text('dl-message', 'Account confirmation cleared for this saved library.');\n  });",
+          "to": "  const resetAccount = async () => {\n    if (!confirm('Reset the Fanatical account linked to this saved library? The next check links the account signed in to Fanatical. Files listed for the earlier account are not offered until they are checked again.')) return;\n    await request('reset-provider-account', {expectedAccount: account(), confirmed: true});\n    text('dl-message', 'Linked account reset. Check the files again with the right account signed in.');\n  };\n  click('dl-confirm-account', resetAccount);\n  click('dl-forget-account', resetAccount);"
+        },
+        {
+          "reason": "FAN's saved-library keys.",
+          "from": "    if (namespace === 'local' && (changes.humbleAccountId || changes.libraryEntitlements || changes.humbleProfileLabel)) {\n      if (changes.humbleAccountId) { generation++; preparing = null; invalidate(); }\n      clearTimeout(inventoryTimer);\n      inventoryTimer = setTimeout(() => loadInventory().catch(error), changes.humbleAccountId ? 0 : 300);",
+          "to": "    if (namespace === 'local' && (changes.fanaticalAccountId || changes.fanaticalLibraryItems || changes.fanaticalOrderNavigation || changes.fanaticalProfileLabel || changes.fanaticalDownloadAccounts)) {\n      if (changes.fanaticalAccountId) { generation++; preparing = null; invalidate(); }\n      clearTimeout(inventoryTimer);\n      inventoryTimer = setTimeout(() => loadInventory().catch(error), changes.fanaticalAccountId ? 0 : 300);"
+        },
+        {
+          "reason": "FAN's opt-in flag and data-clearing key.",
+          "from": "hclDownloadsExperimental",
+          "to": "fanaticalDownloadsExperimental",
+          "count": 2
+        },
+        {
+          "reason": "FAN's opt-in flag and data-clearing key.",
+          "from": "hclDownloadDataClearedAt",
+          "to": "fanaticalDownloadDataClearedAt"
+        },
+        {
+          "reason": "Fanatical tab requests (download-background.js).",
+          "from": "'check-humble-tab'",
+          "to": "'check-fanatical-tab'"
+        },
+        {
+          "reason": "Fanatical tab requests (download-background.js).",
+          "from": "'focus-humble-tab'",
+          "to": "'focus-fanatical-tab'"
+        },
+        {
+          "reason": "Fanatical names.",
+          "from": "'dl-open-humble'",
+          "to": "'dl-open-fanatical'"
+        },
+        {
+          "reason": "Fanatical wording.",
+          "from": "Open Fanatical Library in a new tab",
+          "to": "Open Fanatical in a new tab"
+        }
+      ]
+    },
+    {
+      "path": "src/downloads.css",
+      "source": "downloads.css",
+      "sourceSha256": "db883f804c1cdabb3e707492f5ebfd1a584d89d680ff15ec85bb31557c184c47"
+    },
+    {
+      "path": "src/downloads.html",
+      "source": "downloads.html",
+      "sourceSha256": "105979fe5b11487bf8f2faa7c57033e89a05f0ad49b71aac162a921c608c7f3a",
+      "differences": [
+        {
+          "reason": "Fanatical wording and names: every Humble is Fanatical (applied first, so it reverses last).",
+          "from": "Humble",
+          "to": "Fanatical",
+          "count": 18
+        },
+        {
+          "reason": "FAN's app theme identity.",
+          "from": "data-gh-app=\"hb\"",
+          "to": "data-gh-app=\"fan\""
+        },
+        {
+          "reason": "FAN's pages are in src/; the icons are at the package root.",
+          "from": "href=\"icons/icon16.png\"",
+          "to": "href=\"../icons/icon16.png\""
+        },
+        {
+          "reason": "Fanatical header: back to FAN's library, and open Fanatical.",
+          "from": "<div><a href=\"options.html\">Fanatical Library</a><h1>Download Manager</h1><p id=\"dl-account\"></p></div>\n    <button id=\"dl-open-humble\" class=\"secondary\" type=\"button\">Open Fanatical Library</button>",
+          "to": "<div><a href=\"options.html\">Fanatical Library</a><h1>Download Manager</h1><p id=\"dl-account\"></p></div>\n    <button id=\"dl-open-fanatical\" class=\"secondary\" type=\"button\">Open Fanatical</button>"
+        },
+        {
+          "reason": "Fanatical: files come from saved purchases, read through a signed-in Fanatical tab.",
+          "from": "<p>Enable the manager to check and prepare files from your signed-in Fanatical Library. Your browser will ask for permission when you first start downloads.</p>",
+          "to": "<p>Enable the manager to check and prepare files from your saved Fanatical purchases, using a signed-in Fanatical tab. Your browser will ask for permission when you first start downloads.</p>"
+        },
+        {
+          "reason": "Fanatical links the saved library to the signed-in account automatically and never replaces it; the notice offers the only recovery, a confirmed reset (download-background.js reset-provider-account).",
+          "from": "      <p>Fanatical could not identify the account on this purchase page. If you’re signed in to the same Fanatical account as this saved library, confirm it once, then resume the check.</p>\n      <button id=\"dl-confirm-account\" type=\"button\">Confirm same Fanatical account</button>",
+          "to": "      <p>The Fanatical tab is signed in to a different account than the one linked to this saved library. Sign in to the linked account, then resume. If this saved library now belongs to the signed-in account, reset the link.</p>\n      <button id=\"dl-confirm-account\" type=\"button\">Reset linked Fanatical account</button>"
+        },
+        {
+          "reason": "Fanatical: checks read orders in a signed-in Fanatical tab.",
+          "from": "<p>Checking file information uses the saved Fanatical Library. It starts no file transfers.</p>",
+          "to": "<p>Checking file information reads your saved orders in a signed-in Fanatical tab. It starts no file transfers.</p>"
+        },
+        {
+          "reason": "The Python backup tool preset reproduces a Humble-specific tool.",
+          "from": "<option value=\"hb-default\">Standard Fanatical Library</option><option value=\"compact-dated\">Compact dated folders</option><option value=\"reference-compatible\">Python backup tool compatible</option>",
+          "to": "<option value=\"hb-default\">Standard Fanatical Library</option><option value=\"compact-dated\">Compact dated folders</option>"
+        },
+        {
+          "reason": "Fanatical purchase names carry no Humble bundle prefix; the option is kept (hidden) so saved policies keep their shape.",
+          "from": "<label><input id=\"dl-org-strip\" type=\"checkbox\"> Omit the Fanatical bundle prefix</label>",
+          "to": "<label hidden><input id=\"dl-org-strip\" type=\"checkbox\"> Omit the bundle prefix</label>"
+        },
+        {
+          "reason": "Fanatical order dates are exact.",
+          "from": "<p>Dates come from saved purchase transactions. A missing date never uses the day of download.</p>",
+          "to": "<p>Dates come from saved Fanatical orders. A missing date never uses the day of download.</p>"
+        },
+        {
+          "reason": "Fanatical wording.",
+          "from": "Keep a signed-in Fanatical Library tab open.",
+          "to": "Keep a signed-in Fanatical tab open."
+        },
+        {
+          "reason": "FAN's account recovery is a reset of the linked account.",
+          "from": "<button id=\"dl-forget-account\" class=\"secondary\" type=\"button\">Forget download account confirmation</button>",
+          "to": "<button id=\"dl-forget-account\" class=\"secondary\" type=\"button\">Reset linked Fanatical account</button>"
+        },
+        {
+          "reason": "Fanatical publishes an MD5 checksum for each file.",
+          "from": "Choose Full to verify file contents against Fanatical’s available checksums.",
+          "to": "Choose Full to verify file contents against Fanatical’s MD5 checksums."
         }
       ]
     },

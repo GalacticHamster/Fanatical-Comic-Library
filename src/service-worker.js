@@ -419,6 +419,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         await removeFullScanPass(chrome.storage.local);
       } else if(action==='browse'){
         await chrome.runtime.openOptionsPage();
+      } else if(action==='downloads'){
+        // The Download Manager page; it accepts no request from the page that opened it.
+        await chrome.tabs.create({url:chrome.runtime.getURL(globalThis.FanaticalDownloads.MANAGER_PAGE)});
       } else if(action!=='state')throw Error('Unsupported scan request.');
       const {pass:key}=fullScanStorage(),saved=await chrome.storage.local.get({fanaticalAccountId:null,fanaticalProfileLabel:'',[key]:null});
       return {running:Boolean(purchaseScan),mode:purchaseScan?purchaseScanMode:null,stopping:fullScanStop,unfinished:fullScanPassStatus(saved)};

@@ -559,6 +559,24 @@ import { localKeyReminders, backupRestoreState, createLibraryBackup, parseLibrar
     return action;
   }
 
+  // Opens the Download Manager on one purchase, or one title in it, as Humble Library's links do. The
+  // manager checks the saved account itself.
+  function downloadLink(purchaseId, itemId, label = '') {
+    const link = document.createElement('a');
+    link.textContent = itemId ? 'Download files' : 'Download purchase';
+    if (label) link.setAttribute('aria-label', link.textContent + ' — ' + label);
+    link.href = 'downloads.html?purchase=' + encodeURIComponent(purchaseId) +
+      (itemId ? '&title=' + encodeURIComponent(itemId) : '') +
+      (activePurchaseAccount ? '&account=' + encodeURIComponent(activePurchaseAccount) : '');
+    link.target = '_blank';
+    link.rel = 'noopener';
+    return link;
+  }
+  // A Download Manager purchase: a verified order and the bundle or directly bought product in it.
+  const managerPurchase = (ref, parentId) => /^[a-f0-9]{64}$/u.test(ref ?? '') && /^[0-9a-f]{24}$/u.test(parentId ?? '') ? ref + ':' + parentId : null;
+  // Only purchases whose saved details list direct-download formats, as Humble Library links only DRM-free copies.
+  const directDownload = origin => Array.isArray(origin?.formats) && origin.formats.length > 0;
+
   function buildPurchaseGroups(items) {
     const orders = new Map();
     for (const item of items) {
@@ -579,10 +597,11 @@ import { localKeyReminders, backupRestoreState, createLibraryBackup, parseLibrar
         const lineKey = JSON.stringify([bundleId || bundle.toLowerCase(), item.sourceItemId]);
         const previous = order.lines.get(lineKey);
         const quantity = Number.isSafeInteger(origin.quantity) && origin.quantity > 0 ? origin.quantity : 1;
+        const download = directDownload(origin) && managerPurchase(ref, bundleId) ? bundleId : null;
         if (!previous || quantity > previous.quantity) {
           order.lines.set(lineKey, {id:item.sourceItemId, title:item.title, media:item.mediaType || item.kind,
-            bundle, bundleId:isBundle ? bundleId || bundle : '', quantity, firstSeenAt:item.firstSeenAt ?? null});
-        }
+            bundle, bundleId:isBundle ? bundleId || bundle : '', quantity, firstSeenAt:item.firstSeenAt ?? null, download:download ?? previous?.download ?? null});
+        } else if (download) previous.download = download;
       }
     }
     const groups = [...orders.values()].map(({ref, dates, lines}) => {
@@ -649,6 +668,10 @@ import { localKeyReminders, backupRestoreState, createLibraryBackup, parseLibrar
       facts.className = 'library-group-facts';
       facts.append(...orderFacts(order).map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
       details.append(facts, purchaseNavigation(order.ref, [order.title,order.purchaseDate].filter(Boolean).join(' · ')));
+      // One link per purchase in the order with direct downloads (a bundle, or a directly bought product).
+      const purchases = new Map();
+      for (const line of order.contents) if (line.download && !purchases.has(line.download)) purchases.set(line.download, line.bundle || line.title);
+      for (const [parentId, name] of purchases) details.append(downloadLink(order.ref + ':' + parentId, null, purchases.size > 1 ? name : order.title));
       const matched = new Set(matches), sequence = [...matches, ...order.contents.map((_, i) => i).filter(i => !matched.has(i))];
       const list = document.createElement('ul');
       list.className = 'library-provenance-list library-group-contents';
@@ -785,6 +808,8 @@ import { localKeyReminders, backupRestoreState, createLibraryBackup, parseLibrar
           const ref = origin.purchaseRef;
           if (!ref || !linked.has(ref)) li.append(purchaseNavigation(ref, navLabel(bTitle,pDate)));
           if (ref) linked.add(ref);
+          const purchase = managerPurchase(ref, origin.bundle?.sourceItemId);
+          if (purchase && directDownload(origin)) li.append(downloadLink(purchase, item.sourceItemId, navLabel(bTitle,pDate)));
         }
         list.append(li);
       }

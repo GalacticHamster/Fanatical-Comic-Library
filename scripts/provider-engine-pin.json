@@ -11,6 +11,6 @@
   "runtime": {
     "src/order-importer.mjs": "7bd383db20ff44f1368a48ab52dba52e6684a0f684ee8e1b98fae28159affe90",
     "src/acquisition-contract.mjs": "6f490987fe488da3a8a96163b8c0fdf317e46f4d6db027b6b1c46b0071055441",
-    "src/service-worker.js": "13198133b3888ab9ff42d4260879779f75589b08ebbe42362bba7a700a987537"
+    "src/service-worker.js": "26c44fcdac9efe1df955d1b9c996fbc8729a5cef2216f2a3eff7282e53d4580d"
   }
 }

@@ -1,6 +1,6 @@
 # Privacy Policy for Fanatical Library
 
-Last updated: November 9, 2026
+Last updated: December 13, 2026
 
 Fanatical Library is an unofficial browser extension for comparing a person's Fanatical purchase library with product and bundle listings. It is not affiliated with or endorsed by Fanatical.
 
@@ -34,9 +34,22 @@ Inbound companion communication includes status/review requests and authorized p
 
 - **storage** saves library data, preferences, account relationships, and local working state.
 - **unlimitedStorage** allows large browser-local libraries, purchase histories and saved account snapshots to exceed the normal extension-storage quota. It adds no website access or remote storage. Disk space and browser-wide storage limits can still cause saves to fail; failed import saves retain previous purchases, corrections and successful scan history.
-- **scripting** runs the signed-in order importer in the Fanatical page.
-- **alarms** schedules purchase-synchronization work and retries.
-- **Fanatical site access** reads listings, displays badges/planning overlays, and retrieves order history.
+- **scripting** runs the signed-in order importer in the Fanatical page and, when the Download Manager is enabled, its order reader in a Fanatical tab.
+- **alarms** schedules purchase-synchronization work, Download Manager work and retries.
+- Optional **downloads** starts reviewed Download Manager transfers, tracks their progress and result, and can show a completed file in its folder. The browser asks for it when you first start downloads.
+- **Fanatical site access** reads listings, displays badges/planning overlays, retrieves order history and, when the Download Manager is enabled, lets it read orders in a signed-in Fanatical tab.
+
+## Download Manager (optional)
+
+The Download Manager is off by default on fresh installations and upgrades. If you enable it, Fanatical pages you open announce their tab to the extension, and the manager reads the details of your saved orders in a signed-in Fanatical tab: the same order information the importer reads, using the site's session in that page. The session token stays in the page. The manager saves a one-way digest of the signed-in Fanatical account's user ID to link this saved library to that account, and refuses tabs signed in to another account; Preferences can reset the link.
+
+This version reviews download plans but does not request Fanatical download links, so no file transfer starts from Fanatical. When link requests are enabled in a later version, starting an approved plan will request a short-lived link for each selected file in the signed-in Fanatical tab; Fanatical and its delivery service will receive those requests. The order-wide "download all" request is never used.
+
+The manager keeps, in its own database in this browser: file identities, provider file references (Fanatical file and download identifiers; the order ID needed to request a link stays with the saved purchases and is not copied into these records), titles, formats, sizes, checksums, download preferences, queue state and completion records. A record may include the intended relative path, the name the browser assigned and a native download ID used to track it. The browser can keep link addresses and file paths in its own download history; the manager's database and exports omit links. Turning the manager off stops its work and keeps its records. Transfers already handed to the browser may continue there.
+
+Backup verification reads names, sizes and, when requested, file contents from folders you explicitly choose, and saves the results and relative paths locally. If you keep an inspected copy that differs from Fanatical's listing, the manager keeps the local checksum and the original discrepancy with that decision. Chrome can keep a folder handle so you can check the same folder again. Portable download-history exports contain file and purchase references, relative paths, completion or verification evidence, and a digest derived from the linked account digest, which lets another installation recognize the same account and can link exports from that account. Download Manager data is separate from the library backup below and is not shared with companion extensions.
+
+**Clear Download Manager data** in Download Manager Preferences asks for confirmation and requires active transfers to finish or be cancelled first. It clears download details, preferences, queued work, history, the account link, folder handles and verification results for all saved accounts in this browser. It leaves downloaded files, the browser's own download history, saved Fanatical purchases and any history files you exported in place.
 
 ## Backup, restore, and deletion
 

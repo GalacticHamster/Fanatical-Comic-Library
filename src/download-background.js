@@ -409,7 +409,7 @@
       categories = await categorize(db, engine, inv, files.filter(f => !titles || titles.has(f.itemId)), { mode: locationId ? 'location' : 'record', locationId, trustImported: incremental.trustImported === true, include });
     }
     const plan = D.plan({ files: candidates, policy: preference, paths, history, unresolved, active, categories });
-    const all = categories ? plan : D.plan({ files: candidates, policy: { ...preference, mode: 'all', formatModes: {}, supplemental: true }, paths, history, unresolved, active });
+    const all = categories ? plan : D.plan({ files: candidates, policy: { ...preference, mode: 'all', formatModes: {}, supplemental: true, aggregates: true }, paths, history, unresolved, active });
     const selected = new Set(plan.entries.filter(e => e.include).map(e => e.file.fileKey));
     const satisfied = new Set(['satisfied', 'satisfied-imported']);
     const rows = categories ? plan.entries.map(e => ({ ...e, selectable: e.status !== 'queued' && (!satisfied.has(e.status) || preference.redownload), newCopy: e.newCopy || (satisfied.has(e.status) && preference.redownload) }))
@@ -426,7 +426,7 @@
     const stamp = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
     return { plan, rows, stamp, assign, folders, organization, loaded, duplicatePurchases, accountId: inv.accountId, stale: new Set(files.filter(f => f.staleSince).map(f => f.fileKey)) };
   }
-  const view = (f, stale) => ({ fileKey: f.fileKey, purchaseId: f.purchaseId, purchaseTitle: f.purchaseTitle, itemId: f.itemId, itemTitle: f.itemTitle, contentType: f.contentType, format: f.format, label: f.label, fileName: f.fileName, expectedSize: f.expectedSize, supplemental: f.supplemental, hasChecksum: Boolean(f.checksums.md5 || f.checksums.sha1), stale: stale.has(f.fileKey) });
+  const view = (f, stale) => ({ fileKey: f.fileKey, purchaseId: f.purchaseId, purchaseTitle: f.purchaseTitle, itemId: f.itemId, itemTitle: f.itemTitle, contentType: f.contentType, format: f.format, label: f.label, fileName: f.fileName, expectedSize: f.expectedSize, supplemental: f.supplemental, aggregate: f.aggregate === true, hasChecksum: Boolean(f.checksums.md5 || f.checksums.sha1), stale: stale.has(f.fileKey) });
   const historyView = r => ({ fileKey: r.fileKey, purchaseTitle: r.purchaseTitle, itemTitle: r.itemTitle, contentType: r.contentType, format: r.format,
     intendedPath: r.intendedPath, intendedName: r.intendedName, actualName: r.actualName, nameDiffers: r.nameDiffers, completedAt: r.completedAt,
     bytes: r.bytes, expectedSize: r.expectedSize, sizeCheck: r.sizeCheck, evidence: r.evidence });
@@ -501,7 +501,7 @@
       const p = inv.purchases.find(p => p.purchaseId === purchaseId);
       if (!p?.items.some(i => i.itemId === itemId && i.admitted)) return [];
       const rows = await db.tx(['files'], 'readonly', t => t.query('files', { index: 'purchase', prefix: [inv.accountId, purchaseId] }));
-      return rows.filter(f => f.itemId === itemId && H.sameScope(inv.scope, f.providerRef)).map(f => ({ fileKey: f.fileKey, fileName: f.fileName, expectedSize: f.expectedSize, format: f.format, contentType: f.contentType, supplemental: f.supplemental, stale: Boolean(f.staleSince) }));
+      return rows.filter(f => f.itemId === itemId && H.sameScope(inv.scope, f.providerRef)).sort(H.listingOrder).map(f => ({ fileKey: f.fileKey, fileName: f.fileName, expectedSize: f.expectedSize, format: f.format, contentType: f.contentType, supplemental: f.supplemental, ...(f.aggregate === true ? { aggregate: true } : {}), stale: Boolean(f.staleSince) }));
     },
     // Reads one purchase now.
     async metadata({ discovery }, { purchaseId }) {

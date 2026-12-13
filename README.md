@@ -47,6 +47,20 @@ scan checks every completed order. Pairing and display settings are kept.
 Invalid backups are rejected without changing storage; unknown fields are
 never stored. Export your current library before replacing it.
 
+## Download Manager
+
+Open the **Download Manager** from the popup, the top of Extension options, a
+title's or purchase's **Download files** / **Download purchase** link in the
+Library, or the importer panel on Fanatical's Orders page. It plans downloads of
+the DRM-free files in your saved Fanatical purchases, manages download groups,
+keeps a download history and checks files in an existing backup, with the same
+pages and controls as Humble Library's Download Manager. It is off by default:
+select **Enable Download Manager**, keep a signed-in Fanatical tab open, and the
+browser asks for the optional `downloads` permission when you first start a
+reviewed plan. Archives of all editions are listed but not selected by default.
+This version reviews plans but does not yet request Fanatical download links, so
+transfers do not start. See the [Download Manager design](docs/download-management.md).
+
 ## Matching policy
 
 Owned accepts an unambiguous local purchase despite punctuation, spacing, volume-abbreviation or trailing book-format differences. Articles, Roman numerals, preview labels and meaningful symbols are retained for that comparison; conflicting identifiers/authors, numbered units and edition wording still prevent a weak title from proving ownership. Product IDs and compatible validated identifiers remain stronger evidence.
@@ -64,7 +78,11 @@ GET /api/user/orders
 GET /api/user/orders/{orderId}
 ```
 
-It returns only a strict allowlisted ownership DTO to extension context. The
+It returns only a strict allowlisted ownership DTO to extension context. When
+the optional Download Manager is enabled, its order reader calls the same
+`GET /api/user/orders/{orderId}` in a signed-in Fanatical tab and returns an
+allowlisted file listing and a one-way account digest; its single-file link
+request is disabled in this version. The
 token, raw responses, activation/redemption fields, download URLs, payment,
 address, email, hashes, and key-like fields are never persisted, exported,
 logged, or messaged. The extension never calls `/api/basket` and has no cart,
@@ -272,6 +290,10 @@ DOM fixtures. See [release and pairing](docs/release-and-pairing.md).
 content/worker/MAIN imports against locally intercepted synthetic paginated orders.
 `npm run runtime-check:central` additionally tests real pairing with the adjacent
 GalacticLibrary repository, including software and entitlement-reminder DTOs.
+`node tests/download-runtime.mjs [--firefox]` drives the installed Download
+Manager page against a local synthetic Fanatical site, and
+`node tests/download-parity-screens.mjs --reference ../HB` captures side-by-side
+screenshots of Humble Library's and Fanatical Library's managers.
 Public catalogue markup has also been checked using captured live pages;
 signed-in flows still need the manual checks below.
 

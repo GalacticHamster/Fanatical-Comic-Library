@@ -16,10 +16,10 @@ const runtime = await prepareWorker({url: workerSourceURL()});
 const MANAGER_KEYS = {fanaticalDownloadsExperimental: true, fanaticalDownloadAccounts: {'11111111-2222-4333-8444-555555555555': {digest: 'c'.repeat(64), learnedAt: '2026-12-13T00:00:00.000Z', purchaseRef: null}}};
 
 function worker(saved = {}) {
-  const listeners = [], external = [], session = {}, stored = {galacticLibraryExtensionId: CUSTOM, ...structuredClone(MANAGER_KEYS), ...saved}, executed = [];
+  const listeners = [], external = [], session = {}, created = [], stored = {galacticLibraryExtensionId: CUSTOM, ...structuredClone(MANAGER_KEYS), ...saved}, executed = [];
   const chrome = {
     runtime: {id: EXT, getURL: p => `chrome-extension://${EXT}/` + p, getManifest: () => ({version: 'test'}), onMessage: {addListener: f => listeners.push(f)}, onMessageExternal: {addListener: f => external.push(f)}, sendMessage: async () => null},
-    tabs: {query: async () => { throw Error('no tab lookup'); }, get: async () => { throw Error('no tab'); }},
+    tabs: {query: async () => { throw Error('no tab lookup'); }, get: async () => { throw Error('no tab'); }, create: async o => { created.push(o.url); return {id: 99}; }},
     storage: {session: {get: async d => ({...d, ...structuredClone(session)}), set: async v => { Object.assign(session, structuredClone(v)); }, remove: async k => { for (const key of [].concat(k)) delete session[key]; }}, local: {get: async d => d === null ? structuredClone(stored) : {...(typeof d === 'object' && !Array.isArray(d) ? d : {}), ...structuredClone(stored)}, set: async c => { Object.assign(stored, structuredClone(c)); }, remove: async k => { for (const key of [].concat(k)) delete stored[key]; }}},
     scripting: {executeScript: async o => { executed.push(o.func?.name); throw Error('no page'); }}
   };
@@ -29,7 +29,7 @@ function worker(saved = {}) {
     for (const fn of list) if (fn(message, sender, respond) === true) return;
     respond(null);
   });
-  return {stored, session, executed, internal: (m, s) => send(listeners, m, s), external: (m, s) => send(external, m, s)};
+  return {stored, session, executed, created, internal: (m, s) => send(listeners, m, s), external: (m, s) => send(external, m, s)};
 }
 const page = (path, id = EXT) => ({id, url: `chrome-extension://${id}/${path}`});
 const tab = url => ({id: EXT, url, frameId: 0, tab: {id: 9, url}});
@@ -97,16 +97,25 @@ test('manager data stays out of the saved library: backups, restore, clearing an
   assert.ok(!/fanaticalDownload|digest/iu.test(JSON.stringify(accounts)));
 });
 
-test('the package carries the background modules and registration script, and no manager page yet', () => {
+test('the package carries the manager page, its backup modules, the background modules and the registration script', () => {
   const files = JSON.parse(fs.readFileSync(new URL('../scripts/runtime-files.json', import.meta.url), 'utf8'));
   for (const f of ['download-store', 'download-paths', 'download-core', 'download-discovery', 'download-history', 'download-backup', 'download-fanatical', 'download-background', 'download-provider-page']) assert.ok(files.includes(`src/${f}.js`), f);
-  // The manager page arrives with the manager interface; until then no page can send manager requests.
+  // The only page the background accepts manager requests from is the packaged manager page.
   const source = fs.readFileSync(new URL('../src/download-fanatical.js', import.meta.url), 'utf8');
   assert.match(source, /const MANAGER_PAGE = 'src\/downloads\.html';/u);
-  assert.ok(!files.includes('src/downloads.html') && !fs.existsSync(new URL('../src/downloads.html', import.meta.url)));
+  for (const f of ['src/downloads.html', 'src/downloads.css', 'src/downloads.js', 'src/downloads-backup.js', 'src/download-backup-access.js', 'src/download-hash.js', 'src/download-verify-worker.js']) assert.ok(files.includes(f), f);
   const manifest = JSON.parse(fs.readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
   assert.deepEqual(manifest.optional_permissions, ['downloads']);
   assert.ok(!manifest.permissions.includes('downloads') && !manifest.permissions.includes('tabs'), 'no required permission was added');
   assert.deepEqual(manifest.host_permissions, ['https://www.fanatical.com/*']);
   assert.deepEqual(manifest.content_scripts.at(-1), {matches: ['https://www.fanatical.com/*'], js: ['src/download-provider-page.js'], run_at: 'document_idle'});
+});
+
+test('the importer panel opens the Download Manager page; only the Orders page or this extension’s own pages can ask', async () => {
+  const w = worker(), control = sender => w.internal({type: 'FANATICAL_SCAN_CONTROL', action: 'downloads'}, sender);
+  for (const sender of [tab('https://www.fanatical.com/en/bundle/synthetic'), {...tab('https://www.fanatical.com/en/orders'), id: CUSTOM}, {id: GL}])
+    assert.equal((await control(sender))?.ok, false, JSON.stringify(sender));
+  assert.deepEqual(w.created, []);
+  assert.equal((await control(tab('https://www.fanatical.com/en/orders'))).ok, true);
+  assert.deepEqual(w.created, [`chrome-extension://${EXT}/src/downloads.html`]);
 });

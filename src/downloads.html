@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" class="gh-app" data-gh-app="fan" data-gh-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download Manager · Fanatical Library</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon16.png">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="theme-app.css">
+  <link rel="stylesheet" href="downloads.css">
+</head>
+<body>
+<main class="settings download-manager">
+  <header class="dl-header">
+    <div><a href="options.html">Fanatical Library</a><h1>Download Manager</h1><p id="dl-account"></p></div>
+    <button id="dl-open-fanatical" class="secondary" type="button">Open Fanatical</button>
+  </header>
+  <section aria-labelledby="dl-setup-heading" id="dl-setup" hidden>
+    <h2 id="dl-setup-heading">Download Manager beta</h2>
+    <p>Enable the manager to check and prepare files from your saved Fanatical purchases, using a signed-in Fanatical tab. Your browser will ask for permission when you first start downloads.</p>
+    <button id="dl-enable" type="button">Enable Download Manager</button>
+  </section>
+  <div class="dl-notices">
+    <p id="dl-provider" role="status" hidden></p>
+    <div id="dl-account-confirmation" hidden>
+      <p>The Fanatical tab is signed in to a different account than the one linked to this saved library. Sign in to the linked account, then resume. If this saved library now belongs to the signed-in account, reset the link.</p>
+      <button id="dl-confirm-account" type="button">Reset linked Fanatical account</button>
+    </div>
+    <p id="dl-migration" role="status" hidden></p>
+  </div>
+  <nav aria-label="Download Manager" class="dl-navigation">
+    <button type="button" data-view="library" aria-controls="dl-library" aria-pressed="true">Select content</button>
+    <button type="button" data-view="preferences" aria-controls="dl-preferences" aria-pressed="false">Preferences</button>
+    <button type="button" data-view="activity" aria-controls="dl-activity" aria-pressed="false">Activity</button>
+    <button type="button" data-view="completed" aria-controls="dl-completed" aria-pressed="false">History</button>
+    <button type="button" data-view="backup" aria-controls="dl-backup" aria-pressed="false">Backup</button>
+  </nav>
+  <p id="dl-message" role="status"></p>
+  <section id="dl-library" aria-labelledby="dl-library-heading">
+    <h2 id="dl-library-heading">Select content</h2>
+    <div class="dl-selection-bar">
+      <p id="dl-selection" role="status"></p>
+      <div class="actions"><button id="dl-plan" type="button">Prepare download plan</button><button id="dl-start" type="button" disabled>Start selected downloads</button></div>
+      <p id="dl-start-status" role="status">Select a title or purchase, then prepare a plan.</p>
+      <div class="actions"><button id="dl-prepare-cancel" class="secondary" type="button" hidden>Cancel file check</button>
+      <button id="dl-prepare-resume" class="secondary" type="button" hidden>Resume file check</button>
+      <button id="dl-resolve-start" class="secondary" type="button" hidden></button></div>
+    </div>
+    <p id="dl-inventory-status" role="status"></p>
+    <div class="dl-fields">
+      <label>Search titles or purchases <input id="dl-search" type="search" maxlength="200"></label>
+      <label>Content type <select id="dl-media"></select></label>
+      <label>File information <select id="dl-availability"><option value="">Any status</option><option value="unread">Not checked yet</option><option value="pending">Check pending</option><option value="verified">Download files listed</option><option value="stale">Earlier or incomplete information</option><option value="no-files">No direct files found</option><option value="failed">Needs another check</option></select></label>
+      <label>Purchase download activity <select id="dl-download-filter"><option value="">Any activity</option><option value="completed">Has a completed file</option><option value="open">Has a queued or active file</option><option value="attention">Has a file that needs attention</option></select></label>
+      <label>Sort <select id="dl-sort"><option value="title">Purchase name</option><option value="newest">Recent purchase date</option></select></label>
+    </div>
+    <div class="actions">
+      <button type="button" class="secondary" id="dl-select-page">Select all visible</button><button type="button" class="secondary" id="dl-select-filtered">Select all matching filters</button>
+      <button type="button" class="secondary" id="dl-select-all">Select entire library</button><button type="button" class="secondary" id="dl-clear-selection">Clear selection</button>
+    </div>
+    <div id="dl-purchases"></div><div id="dl-purchase-pages" class="actions dl-pages"></div>
+    <details class="settings-help" id="dl-discovery"><summary>Advanced file checks</summary>
+      <p>Checking file information reads your saved orders in a signed-in Fanatical tab. It starts no file transfers.</p>
+      <div class="actions"><button id="dl-load" type="button">Check selected purchases</button><button id="dl-discover-new" class="secondary" type="button">Check new purchases</button></div>
+      <div class="actions"><label>Other purchases to check <select id="dl-discover-scope"><option value="stale">Earlier file information</option><option value="retry">Unsuccessful checks</option><option value="all">Entire eligible library</option></select></label><button id="dl-discover-scope-check" class="secondary" type="button">Check these purchases</button></div>
+      <div class="actions"><button id="dl-discover-pause" class="secondary" type="button">Pause checking</button><button id="dl-discover-resume" class="secondary" type="button">Resume checking</button><button id="dl-discover-cancel" class="secondary" type="button">Cancel checking</button></div>
+      <p id="dl-load-status" role="status"></p>
+    </details>
+    <section aria-labelledby="dl-plan-heading">
+      <h3 id="dl-plan-heading" tabindex="-1">Download plan</h3>
+      <label><input id="dl-redownload" type="checkbox"> Allow new copies of completed files</label>
+      <label><input id="dl-include-duplicates" type="checkbox"> Include identical bundle purchases in this plan</label>
+      <p id="dl-plan-summary" role="status"></p>
+      <p id="dl-plan-advice" role="status"></p>
+      <details class="settings-help" id="dl-duplicate-review" hidden>
+        <summary id="dl-duplicate-summary"></summary>
+        <p>Fanatical listed the same bundle name and complete downloadable inventory. Each matching file has the same title, format, filename, size and published checksums.</p>
+        <ul id="dl-duplicate-list"></ul>
+      </details>
+      <div id="dl-plan-list"></div>
+      <details class="settings-help" id="dl-unresolved-box" hidden><summary id="dl-unresolved-summary">Files to check</summary><ul id="dl-unresolved"></ul></details>
+    </section>
+  </section>
+  <section id="dl-preferences" aria-labelledby="dl-org-heading" hidden>
+    <h2 id="dl-org-heading">Download preferences</h2>
+    <h3>File formats</h3>
+    <p>Choose a format rule for each type. Highest preferred uses the first format available and keeps all available formats if none matches. All selected skips editions outside the list, even when none matches. All available keeps every edition. Multipart files and additional files still follow their usual rules.</p>
+    <div id="dl-format-preferences" class="dl-fields"></div>
+    <label><input id="dl-supplemental" type="checkbox" checked> Include supplements and bonus files</label>
+    <label>Repeated bundle purchases <select id="dl-duplicate-policy"><option value="skip-identical">Skip identical copies of the same bundle</option><option value="separate">Download every purchase separately</option></select></label>
+    <h3>Folders and file names</h3>
+    <p>The main folder is inside your browser’s download directory. Change that directory in your browser before a large backup if needed. Naming changes leave existing files and download history in place.</p>
+    <div class="dl-fields">
+      <label>Preset <select id="dl-org-preset"><option value="hb-default">Standard Fanatical Library</option><option value="compact-dated">Compact dated folders</option><option value="custom">Custom</option></select></label>
+      <label>Main folder <input id="dl-org-root" type="text" maxlength="60" value="Fanatical Library"></label>
+      <label>Layout <select id="dl-org-layout"></select></label>
+      <label>Purchase date <select id="dl-org-date"><option value="none">No date prefix</option><option>YYMMDD</option><option>YYYYMMDD</option><option>YYYY-MM-DD</option></select></label>
+      <label>With no purchase date <select id="dl-org-undated"><option value="omit">Omit the date</option><option value="zeros">Use zeros</option></select></label>
+      <label>Purchase folder names <select id="dl-org-bundle"><option value="readable">Readable</option><option value="compact">Compact</option><option value="underscore">Underscore-separated</option><option value="hyphen">Hyphen-separated</option></select></label>
+      <label>File names <select id="dl-org-file"><option value="provider">Provider file names</option><option value="compact">Compact</option></select></label>
+      <label hidden><input id="dl-org-strip" type="checkbox"> Omit the bundle prefix</label>
+    </div>
+    <p>Dates come from saved Fanatical orders. A missing date never uses the day of download.</p>
+    <h3>Destination preview</h3>
+    <p id="dl-org-status" role="status"></p>
+    <ul id="dl-org-list"></ul>
+    <button id="dl-org-save" type="button">Save preferences</button>
+    <details class="settings-help"><summary>Download Manager settings and diagnostics</summary>
+      <p>Keep a signed-in Fanatical tab open. Transfers continue when you close the manager. The browser keeps its own download history.</p>
+      <button id="dl-disable" class="secondary" type="button">Turn off Download Manager</button>
+      <button id="dl-forget-account" class="secondary" type="button">Reset linked Fanatical account</button>
+      <button id="dl-report" class="secondary" type="button">Save compatibility report</button><p id="dl-report-status" role="status"></p>
+      <p>Clear cached file details, preferences, the queue, download records and backup-folder checks from this browser. Finish or cancel active transfers first. Downloaded files, browser download history and saved Fanatical purchases are kept.</p>
+      <button id="dl-delete-data" class="secondary" type="button">Clear Download Manager data…</button>
+      <p id="dl-delete-status" role="status"></p>
+    </details>
+  </section>
+  <section id="dl-activity" aria-labelledby="dl-queue-heading" hidden>
+    <h2 id="dl-queue-heading">Download activity</h2>
+    <p id="dl-startup" role="status" hidden></p>
+    <p id="dl-queue-status" role="status"></p>
+    <p id="dl-safety" role="alert" hidden></p>
+    <div class="actions"><button id="dl-pause-all" class="secondary" type="button" hidden>Pause existing work</button><button id="dl-resume-all" class="secondary" type="button" hidden>Resume previously authorized groups</button>
+      <button id="dl-safety-reset" type="button" hidden>Continue after checking</button></div>
+    <h3>Download groups</h3>
+    <p>Release a held group from its own controls. A new plan starts independently of earlier paused work.</p>
+    <div id="dl-sessions"></div>
+    <label>Show transfers <select id="dl-queue-filter"><option value="open">Active and waiting</option><option value="problems">Needs attention</option><option value="finished">Completed or cancelled</option></select></label>
+    <button id="dl-cancel-selected" class="secondary" type="button" disabled>Cancel selected transfers</button>
+    <p id="dl-queue-group" tabindex="-1" hidden><span id="dl-queue-group-name"></span> <button type="button" class="secondary" id="dl-clear-queue-group">Show all groups</button></p>
+    <div id="dl-queue"></div><div id="dl-queue-pages" class="actions dl-pages"></div>
+  </section>
+  <section id="dl-completed" aria-labelledby="dl-history-heading" hidden>
+    <h2 id="dl-history-heading">Download history</h2>
+    <p>Completion is recorded from your browser or your confirmation. This extension cannot read the file contents or check its checksum.</p>
+    <div class="dl-fields">
+      <label>Search titles, purchases or files <input id="dl-history-search" type="search" maxlength="200"></label>
+      <label>Content type <select id="dl-history-media"></select></label>
+      <label>File format <input id="dl-history-format" type="text" maxlength="12" placeholder="e.g. EPUB"></label>
+      <label>Completed on <input id="dl-history-date" type="date"></label>
+      <label>Completion source <select id="dl-history-evidence"><option value="">Any</option><option value="browser-reported-complete">Browser reported</option><option value="user-confirmed">Confirmed by you</option></select></label>
+      <label><input id="dl-history-discrepancy" type="checkbox"> Filename differences only</label>
+    </div>
+    <p id="dl-history-status" role="status"></p><div id="dl-history"></div><div id="dl-history-pages" class="actions dl-pages"></div>
+  </section>
+  <section id="dl-backup" aria-labelledby="dl-backup-heading" hidden>
+    <h2 id="dl-backup-heading">Backup</h2>
+    <div class="dl-backup-choices" role="group" aria-label="Backup workflow">
+      <button type="button" class="secondary" data-backup-mode="create" aria-pressed="false">Create a new backup</button>
+      <button type="button" class="secondary" data-backup-mode="update" aria-pressed="false">Update an existing backup</button>
+      <button type="button" class="secondary" data-backup-mode="verify" aria-pressed="false">Verify an existing backup</button>
+    </div>
+    <div id="dl-backup-create" hidden>
+      <p>Choose a destination in your browser’s download settings. Then review a plan for your eligible library. Files you already downloaded in this browser are skipped unless you choose new copies.</p>
+      <button id="dl-backup-create-plan" type="button">Prepare a library download plan</button>
+    </div>
+    <div id="dl-backup-check" hidden>
+    <h3>Choose the folder to check</h3>
+    <p>Checking reads this folder only. It cannot change the folder where your browser saves downloads.</p>
+    <div class="dl-fields">
+      <label>Location <select id="dl-backup-location"></select></label>
+      <label id="dl-backup-label-field" hidden>Name for this backup <input id="dl-backup-label" type="text" maxlength="80" placeholder="e.g. External drive"></label>
+    </div>
+    <p id="dl-backup-location-status" role="status"></p>
+    <div class="dl-fields">
+      <label>How thoroughly <select id="dl-backup-level">
+        <option value="quick">Quick: find files and compare sizes</option>
+        <option value="full">Full: compare checksums for every file</option>
+        <optgroup label="Advanced checks">
+          <option value="uncertain">Verify only uncertain matches</option>
+          <option value="force">Recalculate all checksums</option>
+        </optgroup>
+      </select></label>
+    </div>
+    <p class="dl-muted" id="dl-backup-level-help">Quick checks use names and sizes. Choose Full to verify file contents against Fanatical’s MD5 checksums. Full checks take longer.</p>
+    <div class="actions"><button id="dl-backup-pick" type="button">Choose folder and check</button><button id="dl-backup-again" class="secondary" type="button" hidden>Check the same folder again</button><button id="dl-backup-cancel" class="secondary" type="button" hidden>Cancel check</button></div>
+    <input id="dl-backup-input" type="file" webkitdirectory multiple hidden>
+    <p id="dl-backup-progress" role="status" aria-live="polite"></p><progress id="dl-backup-bar" hidden aria-label="Backup check progress"></progress>
+    <section id="dl-backup-review" hidden aria-labelledby="dl-backup-review-heading">
+      <h3 id="dl-backup-review-heading">Review the results</h3>
+      <p id="dl-backup-review-summary" role="status"></p>
+      <p id="dl-backup-destination" class="dl-warning" hidden></p>
+      <details class="settings-help" id="dl-backup-coverage-panel"><summary>Which files should be in this folder?</summary><fieldset id="dl-backup-coverage" class="dl-vertical">
+        <legend>What should this folder contain?</legend>
+        <p class="dl-muted">A file counts as missing only if this folder is meant to hold it. Until you say so, files not found are “not known to be here”.</p>
+        <label><input type="radio" name="dl-backup-coverage" value="partial" checked> Some of my library; I don’t know exactly what (nothing is marked missing)</label>
+        <label><input type="radio" name="dl-backup-coverage" value="purchases"> Complete copies of the purchases found here</label>
+        <label><input type="radio" name="dl-backup-coverage" value="categories"> Everything of these types in the recognized place:</label>
+        <div id="dl-backup-coverage-types" class="dl-inline"></div>
+        <label><input type="radio" name="dl-backup-coverage" value="complete"> Everything expected in the recognized place</label>
+        <label><input type="checkbox" id="dl-backup-coverage-all-formats"> Every format, not only my preferred formats</label>
+      </fieldset></details>
+      <details id="dl-backup-folders" class="settings-help" hidden><summary>Use the same folder names for new downloads</summary>
+        <p id="dl-backup-folders-summary"></p>
+        <label><input type="checkbox" id="dl-backup-keep-folders"> Use these folder names for future downloads of these purchases</label>
+        <label><input type="checkbox" id="dl-backup-keep-layout"> Also organize future downloads in this layout</label>
+      </details>
+      <details class="settings-help"><summary>File results and discrepancies</summary><div id="dl-backup-review-list"></div><div id="dl-backup-review-pages" class="actions dl-pages"></div></details>
+      <div class="actions"><button id="dl-backup-apply" type="button">Save these results</button><button id="dl-backup-discard" class="secondary" type="button">Discard</button></div>
+    </section>
+    <h3>Backup summary</h3>
+    <p id="dl-backup-summary" role="status"></p>
+    <ul id="dl-backup-totals" class="dl-totals"></ul>
+    <details class="settings-help"><summary>Summary breakdown</summary><ul id="dl-backup-summary-list"></ul><button id="dl-backup-summary-refresh" class="secondary" type="button">Refresh summary</button></details>
+    <div id="dl-backup-update-plan" hidden>
+    <h3>Download what the backup needs</h3>
+      <label><input type="checkbox" data-include="new" checked> New and not yet downloaded files</label>
+      <label><input type="checkbox" data-include="repair" checked> Files confirmed missing from the checked folder</label>
+    <details class="settings-help"><summary>Replacement and history options</summary><fieldset class="dl-vertical"><legend>Also include</legend>
+      <label><input type="checkbox" data-include="replace"> Files present but different from Fanatical’s listing (Fanatical’s listed size or checksum may be out of date; a new copy is kept beside yours)</label>
+      <label><input type="checkbox" data-include="updates"> Files Fanatical changed since your copy (kept beside the old one)</label>
+      <label><input type="checkbox" data-include="retry"> Files that did not finish before</label>
+      <label><input type="checkbox" id="dl-backup-trust"> Count imported history as downloaded (without checking a folder)</label>
+    </fieldset></details>
+    <p class="dl-muted">Downloads go to the browser’s download directory, which may differ from the folder you checked. Nothing starts until you review the plan and select Start.</p>
+    <div class="actions"><button id="dl-backup-plan" type="button">Prepare backup download plan</button></div>
+    </div>
+    </div>
+    <details class="settings-help"><summary>Import or export download history</summary>
+    <p>A history file lists the files you downloaded or verified, with no download links or sign-in details. Importing one records it as history from elsewhere: it never proves the files are on this computer.</p>
+    <div class="actions"><button id="dl-history-export" class="secondary" type="button">Export download history</button><label class="secondary-button">Import download history <input id="dl-history-import" type="file" accept=".json,application/json"></label></div>
+    <p id="dl-history-port-status" role="status"></p>
+    <div id="dl-history-import-review" hidden><ul id="dl-history-import-list"></ul>
+      <div class="actions"><button id="dl-history-import-apply" type="button">Import history</button><button id="dl-history-import-cancel" class="secondary" type="button">Cancel</button></div></div>
+    </details>
+  </section>
+</main>
+<script src="download-store.js"></script><script src="download-paths.js"></script><script src="download-core.js"></script><script src="download-backup.js"></script><script src="download-backup-access.js"></script><script src="downloads.js"></script><script src="downloads-backup.js"></script>
+</body>
+</html>

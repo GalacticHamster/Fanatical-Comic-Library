@@ -205,7 +205,7 @@
     const policy = policyOf(rawPolicy), seen = new Set(), duplicates = [];
     const byItem = new Map(), cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
     // Input order never affects the result.
-    const ordered = [...files].sort((a, b) => cmp(a.purchaseId, b.purchaseId) || cmp(a.itemId, b.itemId) || cmp(a.fileKey, b.fileKey));
+    const ordered = [...files].sort((a, b) => cmp(a.purchaseId, b.purchaseId) || (a.providerRef?.position ?? 0) - (b.providerRef?.position ?? 0) || cmp(a.itemId, b.itemId) || cmp(a.fileKey, b.fileKey));
     for (const f of ordered) {
       if (seen.has(f.fileKey)) { duplicates.push(f.fileKey); continue; }
       seen.add(f.fileKey);

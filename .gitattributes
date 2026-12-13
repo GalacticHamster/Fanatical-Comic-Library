@@ -19,3 +19,7 @@ scripts/download-mirror.json text eol=lf
 
 # Git hook scripts must retain shell-compatible line endings.
 .githooks/pre-commit text eol=lf
+src/downloads.html text eol=lf
+src/downloads.css text eol=lf
+src/downloads.js text eol=lf
+src/downloads-backup.js text eol=lf

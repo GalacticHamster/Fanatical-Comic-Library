@@ -356,7 +356,9 @@
     const cancel = control('Cancel', 'Stops after the batch being read and discards the unfinished Full scan. Purchases already saved stay in your library.');
     const discard = control('Discard unfinished scan', 'Forgets the unfinished Full scan so the next one starts from the first order. Purchases already saved stay in your library.');
     const browse = control('Browse your library', 'Opens Library in Extension options.'); browse.hidden = false;
-    actions.append(quick, full, resume, pause, cancel, discard, browse);
+    // The Download Manager, as on Humble Library's sync panel.
+    const downloads = control('Download Manager', 'Opens the Download Manager in a new tab.'); downloads.hidden = false;
+    actions.append(quick, full, resume, pause, cancel, discard, browse, downloads);
     const status = document.createElement('output'); status.setAttribute('aria-live', 'polite');
     const savedState = document.createElement('p'); savedState.className = 'library-import-saved'; savedState.setAttribute('role', 'status');
     const progressBar = document.createElement('progress'); progressBar.className = 'library-import-progress'; progressBar.hidden = true;
@@ -379,6 +381,7 @@
     const savedChanged = (changes, area) => { if (area === 'local' && (changes.fanaticalFullScanPass || changes.fanaticalImportSummary || changes.fanaticalSyncControl)) void renderSaved(); };
     chrome.storage.onChanged?.addListener?.(savedChanged);
     browse.addEventListener('click', () => { void scanControl('browse').catch(() => {}); });
+    downloads.addEventListener('click', () => { void scanControl('downloads').catch(() => {}); });
     discard.addEventListener('click', async () => {
       if (!active() || !confirm('Discard the unfinished Full scan? Purchases it already saved stay in your library; the next Full scan starts from the first order.')) return;
       try { await scanControl('discard'); status.textContent = 'Unfinished Full scan discarded. No saved purchases were removed.'; } catch (error) { status.textContent = error.message; }

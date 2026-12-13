@@ -1,9 +1,10 @@
 # Download management (in development)
 
-Fanatical Library is gaining an optional Download Manager for DRM-free files in saved purchases. The
-background service is packaged and wired, and is off by default: it does nothing until its manager page
-(a later phase) turns it on, and that page does not exist yet, so nothing can send it a request. This
-document records the architecture and the rules later phases must follow.
+Fanatical Library has an optional Download Manager for DRM-free files in saved purchases: HB 1.2.0's
+manager page and background, with the differences listed below. It is off by default. This version
+reviews plans but does not request Fanatical download links (link requests stay disabled until the
+separately approved live validation), so no transfer starts from Fanatical. This document records the
+architecture, every difference from HB and the rules later phases must follow.
 
 ## Reference implementation and parity
 
@@ -15,16 +16,30 @@ A difference from HB is allowed only when Fanatical requires it, and each one is
 in this document. Acceptance includes side-by-side screenshots of equivalent HB and FAN screens on
 equivalent synthetic data, in light and dark themes, at wide and narrow widths, in Chrome and Firefox.
 
-Planned provider-specific differences:
+Every difference a person can see, with its reason (each source difference is also listed in
+`scripts/download-mirror.json`):
 
-| HB | FAN | Reason |
+| HB 1.2.0 | FAN | Reason |
 |---|---|---|
-| Check Humble connection; progress while Humble's download method is located | Check Fanatical connection; reading the order, requesting the link | Fanatical has a fixed link endpoint |
+| Humble wording: Humble, Humble Library, Humble’s listing | Fanatical, Fanatical Library, Fanatical’s listing | Provider |
+| Open Humble Library; Check Humble connection | Open Fanatical (its Orders page); Check Fanatical connection | Provider page |
 | Waiting for the Humble Library sync | Waiting for the Fanatical purchase scan | FAN's equivalent operation |
-| Campaign-date and Order History date wording | None | Fanatical order dates are exact |
-| `reference-compatible` organization preset | Not offered | It reproduces a Humble-specific backup tool |
-| — | Hold: verify your Fanatical email to download | Fanatical refuses downloads until the email is verified |
-| — | File labels for archives of all editions, extras and the content type Audio | Fanatical file roles and products |
+| Sync your Humble Library to find direct downloads | Scan your Fanatical purchases with the importer on Fanatical’s Orders page | FAN's equivalent operation |
+| Account-unidentified notice: Confirm same Humble account; Forget download account confirmation | Another-account notice and settings: Reset linked Fanatical account (confirmed) | FAN links the account from an agreeing order and never replaces it; reset is the only recovery |
+| Account not identified: confirm the account | Fanatical did not confirm the account or its email is not verified: check the connection | Fanatical identifies the account from the session; unverified email is the provider's download gate |
+| Guarded preview wording (validation builds only) | You can review download plans. This version does not request Fanatical download links yet | Link requests are disabled until live validation |
+| Presets include Python backup tool compatible | Not offered | It reproduces a Humble-specific tool |
+| Omit the Humble bundle prefix | Hidden | Fanatical names have no Humble prefix |
+| Content types: Books, Comics, Audiobooks, Games, Software, Videos | Also Audio, with its own format group (it wraps to its own row, as HB's groups do when they do not fit) | Fanatical sells music and sound effects |
+| — | File labels: Archive of all editions; archives listed but not selected by default | Fanatical's "All" archives (decision D2) |
+| Unchecked purchase: older orders cannot authorize downloads | File details could not be verified; rescan if saved by an older version | Purchases saved before order navigation existed |
+| Dates from saved purchase transactions; campaign dates | Dates from saved Fanatical orders | Fanatical order dates are exact |
+| Example destination: a Humble comics bundle | A generic comics bundle | Provider |
+| Files in Humble's listing order (its identifiers are ordinal) | Files in Fanatical's listing order (recorded position; identifiers are hashes) | Same order a person sees at the provider |
+
+Not visible but intentional: Start shows the guarded-preview message while link requests are disabled
+(HB shows its connection message when no Humble tab is open), and FAN's Activity offers no "Check
+connection and retry" for that hold, because there is nothing to retry.
 
 ## Modules
 
@@ -40,7 +55,7 @@ Planned provider-specific differences:
 | `src/download-background.js` | HB, listed differences | Database, queue, discovery, policies, folders, history, backup evidence and manager requests |
 | `src/download-fanatical.js` | FAN | Inventory, order reading, admission, file roles, account association, tab binding, link requests |
 | `src/download-provider-page.js` | FAN | Registers a Fanatical tab while the manager is enabled |
-| Manager pages | FAN (later phases) | UI, copied from HB |
+| `src/downloads.html`, `src/downloads.css`, `src/downloads.js`, `src/downloads-backup.js` | HB, listed differences (the stylesheet unchanged) | The manager page: selection, preferences, plans, Activity, History and Backup |
 
 HB's `download-migrate.js` is not used: FAN has no earlier download store.
 
@@ -62,7 +77,20 @@ Differences in run-time modules:
 - `download-background.js`: Fanatical's adapter, keys, database name, scan lease and wording; no
   migration module; order reading through the adapter's reader; the association reset in place of HB's
   account confirmation; the guarded-preview flag in the manager state; tab registration by the adapter;
-  request stages reported by the adapter. Each of its 32 differences is listed with its reason.
+  request stages reported by the adapter; archives offered as selectable files; the archive flag and listing
+  order passed to the page. Each difference is listed with its reason.
+- `download-core.js` plans a purchase's files in the provider's listing order when the adapter records it.
+- The page files: the wording and behavior in the table above, applied as one word rule (Humble becomes
+  Fanatical, applied first) and specific rules. `tests/download-mirror.test.mjs` checks that no Humble
+  identifier, page, key or message remains.
+
+## Entry points
+
+As in HB: a Download Manager link in the popup and at the top of Extension options; **Download files**
+on each title purchase with direct-download formats and **Download purchase** for each such purchase in a
+Bundles & Orders order (a verified order and its bundle or directly bought product); and a **Download
+Manager** button in the importer panel on Fanatical's Orders page. The page accepts `purchase`, `title`
+and `account` parameters, as HB's does.
 
 The default folder root stays HB's fallback value. The adapter supplies `Fanatical Library`, as HB's
 adapter supplies its own root.
@@ -84,8 +112,7 @@ host or other permission is added; `https://www.fanatical.com/*` and `scripting`
 durable recovery, discovery scheduling, history accounting and duplicate-transfer protections are HB's.
 
 - **Requests:** `FAN_DL` messages are accepted only from `src/downloads.html`
-  (`FanaticalDownloads.MANAGER_PAGE`), which arrives with the manager interface; until then no page can
-  send them. There is no external route: other extensions, including Galactic Library under its built-in
+  (`FanaticalDownloads.MANAGER_PAGE`), the packaged manager page; no other page can send them. There is no external route: other extensions, including Galactic Library under its built-in
   or a saved custom ID, cannot reach any manager operation, setting or record. The storage route refuses
   every `fanaticalDownload*` key from every sender.
 - **Tab registration:** `src/download-provider-page.js`, in the top frame of a Fanatical page, announces
@@ -198,14 +225,23 @@ fixture, apart from admission (refunded or removed products are not accessible).
   with negative controls.
 - `tests/download-worker-routes.test.mjs`: the whole worker's routes and data isolation.
 - `node tests/download-runtime.mjs [--firefox]`: the release files in a disposable Chrome or Firefox
-  profile, with the adapter pointed at a local synthetic Fanatical server and a test stand-in at the manager
-  page's address. Covers the permission request, removal and regrant (Firefox; Chrome's test package holds
-  the permission from install, as in HB's runs), account isolation, a worker restart mid-transfer, queue
-  recovery, duplicate prevention and refused senders. It makes no request to Fanatical.
+  profile, with the adapter pointed at a local synthetic Fanatical server, driving the real manager page:
+  enabling, selection, plan review, Start with the permission request (Firefox; Chrome's test package holds
+  the permission from install, as in HB's runs), pause and resume, a worker restart mid-transfer, History,
+  another account and the reset, permission removal and regrant (Firefox), clearing data, the importer
+  panel's button and refused senders. It makes no request to Fanatical.
+- `node tests/download-parity-screens.mjs --reference ../HB`: HB 1.2.0 and FAN in one disposable Chrome
+  profile with the same synthetic purchases, files, history and appearance; screenshots of Select content,
+  plan review, Preferences, Activity, History and Backup in light and dark at 1200 and 420 px, and a
+  side-by-side image of each.
+
+Not yet verified: Chrome's optional-permission prompt (headless Chrome cannot accept it) and Firefox
+container isolation in a real browser (covered by unit tests only).
 
 ## Boundaries for later phases
 
-- The manager page (`src/downloads.html`) and its scripts are copied from HB with the wording table above.
+- Phase 5: comprehensive backup verification, incremental repair, portable history and large-library
+  acceptance. The backup interface and its modules are already HB's.
 - Signed links stay in memory between the link request and `downloads.download()`.
 - Link requests stay disabled, with no allowed host, until the separately approved live validation gates
   establish Fanatical's link hosts.
