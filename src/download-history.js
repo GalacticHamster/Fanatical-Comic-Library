@@ -14,7 +14,7 @@
 (function (global) {
   'use strict';
   const FORMAT = 'library-download-history', VERSION = 1;
-  const LIMITS = Object.freeze({ bytes: 32 * 1024 * 1024, records: 200000, text: 300, path: 400, locations: 50, verifications: 20 });
+  const LIMITS = Object.freeze({ bytes: 48 * 1024 * 1024, records: 200000, text: 300, path: 400, locations: 50, verifications: 20 });
   const KEY = /^[A-Za-z0-9][A-Za-z0-9:._~-]{0,199}$/u, TOKEN = /^[a-z0-9][a-z0-9_-]{0,31}$/u, DIGEST = /^[a-f0-9]{64}$/u, SOURCE = /^[A-Za-z0-9-]{8,64}$/u;
   const EVIDENCE = new Set(['browser-reported-complete', 'user-confirmed', 'imported']);
   const STATES = new Set(['located', 'mismatch', 'missing', 'ambiguous', 'probable', 'needs-checksum', 'unknown']);

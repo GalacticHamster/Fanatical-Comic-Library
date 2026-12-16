@@ -7,8 +7,10 @@ function commands(write,timeoutMs=20000){
 }
 export function chromePipe(child,{timeoutMs=20000}={}){
   const protocol=commands(value=>child.stdio[3].write(JSON.stringify(value)+'\0'),timeoutMs);let input=Buffer.alloc(0);
-  child.stdio[4].on('data',chunk=>{input=Buffer.concat([input,chunk]);let end;while((end=input.indexOf(0))>=0){const value=JSON.parse(input.subarray(0,end));input=input.subarray(end+1);if(value.id)protocol.receive(value.id,value.error,value.result);}if(input.length>8*1024*1024)protocol.fail(new Error('Excessive browser response.'));});
-  child.on('error',error=>protocol.fail(error));child.on('exit',()=>protocol.fail(new Error('Chrome exited.')));return protocol;
+  // Protocol events ({method, params, sessionId}) reach listeners added with on(); on() returns a remover.
+  const listeners=new Set();
+  child.stdio[4].on('data',chunk=>{input=Buffer.concat([input,chunk]);let end;while((end=input.indexOf(0))>=0){const value=JSON.parse(input.subarray(0,end));input=input.subarray(end+1);if(value.id)protocol.receive(value.id,value.error,value.result);else if(value.method)for(const listener of listeners)listener(value);}if(input.length>8*1024*1024)protocol.fail(new Error('Excessive browser response.'));});
+  child.on('error',error=>protocol.fail(error));child.on('exit',()=>protocol.fail(new Error('Chrome exited.')));return {...protocol,on:listener=>{listeners.add(listener);return()=>listeners.delete(listener);}};
 }
 export async function freePort(){const server=createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
 export async function firefoxMarionette(port){

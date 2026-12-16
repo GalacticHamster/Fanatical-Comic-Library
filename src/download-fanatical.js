@@ -185,8 +185,11 @@
         const purchaseId = ref + ':' + parentId;
         if (!purchases.has(purchaseId)) {
           const orderId = oidOrNull(navigation[ref]);
+          // otherEntitlements: HB counts a purchase's key entitlements here, apart from its items. Every saved
+          // Fanatical product is an item; key products are counted in the order's record (redeemElsewhere)
+          // once it is read, which keeps such a bundle out of identical-bundle comparison as HB does.
           purchases.set(purchaseId, { purchaseId, purchaseRef: ref, parentId, orderId, title: text(origin.bundle.title) || text(item.title) || 'Untitled purchase',
-            purchasedAt: typeof origin.purchaseDate === 'string' && Number.isFinite(Date.parse(origin.purchaseDate)) ? origin.purchaseDate : null, items: [] });
+            purchasedAt: typeof origin.purchaseDate === 'string' && Number.isFinite(Date.parse(origin.purchaseDate)) ? origin.purchaseDate : null, items: [], otherEntitlements: 0 });
         }
         const p = purchases.get(purchaseId);
         if (!p.items.some(i => i.itemId === itemId)) p.items.push({ itemId, title: text(item.title) || 'Untitled item', contentType: CONTENT[item.mediaType] ?? 'unknown', admitted: true });

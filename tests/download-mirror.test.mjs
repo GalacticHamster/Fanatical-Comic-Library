@@ -17,10 +17,10 @@ test('every copied module and test matches HB v1.2.0 apart from its listed diffe
     'src/download-history.js', 'src/download-paths.js', 'src/download-store.js', 'src/download-verify-worker.js', 'src/downloads-backup.js', 'src/downloads.css', 'src/downloads.html', 'src/downloads.js']);
 });
 
-test('every listed difference states a reason and only the core, paths, background and page files differ at run time', () => {
+test('every listed difference states a reason and only the core, paths, history, background and page files differ at run time', () => {
   for (const entry of manifest.files) for (const d of entry.differences ?? []) assert.ok(d.reason.length > 10, entry.path);
   const changed = manifest.files.filter(f => f.path.startsWith('src/') && f.differences?.length).map(f => f.path).sort();
-  assert.deepEqual(changed, ['src/download-background.js', 'src/download-core.js', 'src/download-paths.js', 'src/downloads-backup.js', 'src/downloads.html', 'src/downloads.js']);
+  assert.deepEqual(changed, ['src/download-background.js', 'src/download-core.js', 'src/download-history.js', 'src/download-paths.js', 'src/downloads-backup.js', 'src/downloads.html', 'src/downloads.js']);
   // The manager page is HB's, with Fanatical wording and names: no Humble identifier, page, key or message remains.
   for (const page of ['src/downloads.html', 'src/downloads.js', 'src/downloads-backup.js', 'src/downloads.css']) assert.doesNotMatch(read(page), /humble|hcl/iu, page);
   // The background is HB's with Fanatical wiring: no Humble identifier, key, page or message remains.

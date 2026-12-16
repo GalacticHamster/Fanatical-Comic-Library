@@ -408,7 +408,7 @@
   let pendingImport = null;
   async function exportHistory() {
     const { manifest, fileName, records } = await M.request('history-export', { expectedAccount: M.account() });
-    const url = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 1)], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
     const a = make('a', { href: url, download: fileName }); document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     say('dl-history-port-status', 'Saved a history file with ' + plural(records, 'file') + '. It contains no download links or sign-in details.');
@@ -417,7 +417,7 @@
     'newer-version': 'This history was made by a newer version. Update the extension first.', 'invalid-version': 'This history file is damaged.', 'other-provider': 'This history is for another store.',
     'no-account': 'This history has no account information.', 'no-source': 'This history file is damaged.', 'no-records': 'This history file is damaged.', 'too-many-records': 'This history has too many files.' };
   async function previewImport(file) {
-    if (file.size > 32 * 1024 * 1024) { say('dl-history-port-status', IMPORT_ERRORS['too-large']); return; }
+    if (file.size > 48 * 1024 * 1024) { say('dl-history-port-status', IMPORT_ERRORS['too-large']); return; }
     const text = await file.text(), r = await M.request('history-import', { text, expectedAccount: M.account() });
     if (!r.ok) { say('dl-history-port-status', IMPORT_ERRORS[r.error] ?? 'This history could not be read.'); return; }
     pendingImport = text;

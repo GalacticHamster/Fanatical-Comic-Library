@@ -291,7 +291,10 @@ content/worker/MAIN imports against locally intercepted synthetic paginated orde
 `npm run runtime-check:central` additionally tests real pairing with the adjacent
 GalacticLibrary repository, including software and entitlement-reminder DTOs.
 `node tests/download-runtime.mjs [--firefox]` drives the installed Download
-Manager page against a local synthetic Fanatical site, and
+Manager page against a local synthetic Fanatical site,
+`node tests/download-backup-runtime.mjs [--firefox]` checks a real backup folder
+on disk through its Backup view, `node tests/download-scale-runtime.mjs [--firefox]`
+measures a 50,000-file library, and
 `node tests/download-parity-screens.mjs --reference ../HB` captures side-by-side
 screenshots of Humble Library's and Fanatical Library's managers.
 Public catalogue markup has also been checked using captured live pages;

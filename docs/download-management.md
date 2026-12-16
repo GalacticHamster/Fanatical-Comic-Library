@@ -217,6 +217,85 @@ fixture, apart from admission (refunded or removed products are not accessible).
   only an HTTPS link without credentials or a port, on an allowed host, whose provider key names the
   requested file. Only `/api/user/download/{orderId}/{fileId}` is ever built.
 
+## Backups, incremental plans and portable history
+
+The Backup view and every rule behind it are HB 1.2.0's, unchanged: folder selection and inspection
+(`download-backup-access.js`), matching, coverage and recognized folders (`download-backup.js`),
+checksums in workers (`download-hash.js`, `download-verify-worker.js`), evidence, incremental
+categories and plan stamps (`download-core.js`, `download-background.js`), and portable history
+(`download-history.js`). What Fanatical changes is only the file facts these rules receive:
+
+- **Checksums.** Fanatical publishes one MD5 per file. A 32-hex MD5 is kept (lowercased); a missing or
+  malformed one is dropped, never kept as evidence. There is no SHA-1. A file without a published MD5
+  can be found by path and size but is never reported as verified by checksum, and a size match alone
+  is never a checksum match.
+- **Sizes.** A safe non-negative integer is kept; anything else is an unknown size. A file of unknown
+  size can still be verified by its MD5. An empty file (size 0) is shown and never planned.
+- **Identity.** `fileKey = fanatical:<product ID>:<hash(purchaseId | download ID | file ID)>` and
+  `purchaseId = <SHA-256 of the order ID>:<bundle or product ID>`. The same Fanatical file in two
+  orders, or in two bundles, is two files: completing or finding one never completes the other.
+- **Repeat purchases.** Each purchase keeps its own order's date. Dated layouts (`compact-dated`)
+  name repeat purchases' folders apart, and each local folder then belongs to its own purchase. With
+  the default undated layout both purchases expect one folder, and HB's rules apply: a copy there is
+  ambiguous, and once its checksum is confirmed it is shared content that belongs to neither.
+- **Identical bundles.** Repeat purchases with complete, checksum-backed matching inventories are
+  planned once by default, as in HB. FAN's inventory reports `otherEntitlements: 0` for every purchase:
+  each saved product is an item, and key products are counted in the order's record
+  (`redeemElsewhere`), which keeps a bundle with a key product out of the comparison. Identical content
+  in different bundles is never compared: each bundle keeps its own copy.
+- **Archives and audio.** Archives of all editions are not wanted by default and never stand for the
+  files inside them. Audio ZIPs named after one media format take that format; each is matched by its
+  own name.
+- **Provider changes.** A re-upload (another size or MD5) is a provider update. The same contents under
+  a new name, or an MD5 newly published for the same size, are not. An order read is reused for two
+  minutes within one worker, so a revision made in that time is read at the next check after it.
+
+Portable history uses HB's format with provider `fanatical`. Its account digest is derived from the
+linked account digest. It carries no links, sign-in details, account identifiers, order IDs, download
+or file IDs, provider references, browser download IDs or absolute paths. A Humble Library history is
+refused (`other-provider`), as is a library backup (`not-a-history-file`); another Fanatical account's
+history is shown with its overlap and cannot be imported, even with confirmation.
+
+### Large library (synthetic, installed browsers, one Windows machine)
+
+25,000 titles in 625 purchases, 50,000 file records (`tests/download-scale-runtime.mjs`), beside HB
+1.2.0's own scale run (`tests/downloads-runtime.mjs --backup --scale --scale-files 50000`) on the
+same machine the same day:
+
+| | FAN Chrome 158 | FAN Firefox 161 | HB Chrome | HB Firefox |
+|---|---|---|---|---|
+| Manager reload / library render / search (median) | 0.08 s / 0.5 s / 2 ms | 0.07 s / 0.8 s / 3 ms | 0.76 s reload | 0.04 s reload |
+| Whole-library plan (25,000 preferred files, 625 summaries) | 2.2 s | 4.6 s | — | — |
+| Expected paths / match ~49,000 entries / save 50,000 results | 8.6 s / 0.7 s / 20.2 s | 12.9 s / 0.7 s / 21.3 s | 15.1 s / 1.8 s / 23.5 s | 13.5 s / 0.7 s / 21.6 s |
+| Backup summary / incremental plan / ordinary plan | 2.6 s / 2.9 s / 2.0 s | 2.0 s / 4.3 s / 4.1 s | 2.4 s / 2.8 s / 2.9 s | 1.7 s / 3.6 s / 4.2 s |
+| Account switch and back | 1.9 s | 1.7 s | 3.6 s | 3.0 s |
+| History export (50,000 records, 43.1 MiB) | 2.6 s | 3.9 s | 1.9 s (45,008, 26.9 MiB) | 3.1 s |
+| History import: preview / apply | 13.9 s / 21.1 s | 19.9 s / 30.9 s | 14.1 s / 29.4 s | 21.0 s / 25.1 s |
+| Quick check of a 20,000-file folder on disk: to review / save | 17.4 s / 9.0 s | 17.5 s / 10.3 s | listing only: 5.1 s + 3.9 s | not measured |
+| Full check of 2,000 real files (4–5 KB) | 23.8 s, all verified | 20.3 s, all verified | — | — |
+| MD5 of a 256 MiB file from disk / cancel | 265 MiB/s / 15 ms | 71 MiB/s / 90 ms | 150 MiB/s / 46 ms | 64 MiB/s / 74 ms |
+
+A Full check of many small files costs about 10–12 ms per file to open it through the browser, on top
+of reading its bytes. History import reads three records per history record (150,000 reads for
+50,000 records); HB's evidence reads already switch to one scan per store above 200 files, and the
+same change would shorten import in both extensions. Neither was changed here: both are HB's code
+and behave as in HB.
+
+### Recorded behaviors inherited from HB (no FAN difference)
+
+- **Repeat purchase in an undated shared folder.** Both purchases expect one folder, so the
+  downloaded purchase's copies there are confirmed only as content shared with the repeat purchase, and
+  need review (`uncertain`). The repeat purchase was never downloaded, so it has no claim on shared
+  content: an Update plans its files as new. When the downloaded purchase also has a planned change, the
+  repeat purchase is kept and the downloaded one skipped as its identical copy, which hides that change.
+  The same data shape gives the same result with HB's own background (reproduced in a scratch harness
+  against HB 1.2.0, read-only). Nothing is overwritten: the files arrive as new copies. Changing this
+  would mean changing HB's planning rules in both extensions.
+- **A file growing while Firefox reads it.** Firefox keeps the size a file had when it was chosen and
+  reads only those bytes, so an append during a Full check is not seen: the checksum describes the
+  file as chosen, never a mix of old and new contents. Chrome refuses the read and reports the file as
+  changed. HB's own runs used in-page files in Firefox and could not observe this.
+
 ## Testing
 
 - `tests/download-background.test.mjs`: the background over a fake browser and simulated Fanatical
@@ -235,13 +314,32 @@ fixture, apart from admission (refunded or removed products are not accessible).
   plan review, Preferences, Activity, History and Backup in light and dark at 1200 and 420 px, and a
   side-by-side image of each.
 
-Not yet verified: Chrome's optional-permission prompt (headless Chrome cannot accept it) and Firefox
-container isolation in a real browser (covered by unit tests only).
+- `tests/download-fanatical-backup.test.mjs`: the background after discovery of synthetic Fanatical
+  orders: repeat purchases and identical bundles (with a key product, and a negative control),
+  identical content in another bundle, MD5 and size metadata (with a negative control), provider
+  re-uploads, archives, audio and formats, recognition under every organization preset and saved
+  layout, explicit acceptance, coverage-bound repairs and retries, portable history (exclusions, round
+  trip, another account, another provider), account scoping, and read-only inspection code.
+- `tests/download-recognition.test.mjs`: HB's recognition suite, with its historical-order date tests
+  replaced by Fanatical's order dates (see the mirror manifest).
+- `node tests/download-backup-runtime.mjs [--firefox]`: the Backup view in an installed browser against
+  a real folder on disk: Create, Verify (Quick and Full) with damaged, renamed, partial, missing and
+  unchecksummed files, an interrupted check, keeping a damaged copy, a background restart, a provider
+  re-upload, Update (repair, update, retry), the history file (export, re-import, the other browser's
+  file, another account's file), and HB's continuity, checksum-throughput and changed-file workflows.
+  Chrome chooses the folder through the folder input; Firefox receives the folder's real files through
+  a file input (Marionette cannot choose a folder) with their relative paths.
+- `node tests/download-scale-runtime.mjs [--firefox]`: large-library acceptance (25,000 titles, 50,000
+  file records): manager rendering and planning, HB's backup-scale operations, and real Quick and Full
+  checks of folders on disk.
+
+Not yet verified: Chrome's optional-permission prompt (headless Chrome cannot accept it), Firefox
+container isolation in a real browser (covered by unit tests only), the folder dialogs themselves
+(automation answers them, see above), and interaction parity by running the same clicks against HB
+(HB's own backup runs and a scratch reproduction stand in, see the Phase 5 report).
 
 ## Boundaries for later phases
 
-- Phase 5: comprehensive backup verification, incremental repair, portable history and large-library
-  acceptance. The backup interface and its modules are already HB's.
 - Signed links stay in memory between the link request and `downloads.download()`.
 - Link requests stay disabled, with no allowed host, until the separately approved live validation gates
   establish Fanatical's link hosts.
