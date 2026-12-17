@@ -1,10 +1,10 @@
 # Download management (in development)
 
 Fanatical Library has an optional Download Manager for DRM-free files in saved purchases: HB 1.2.0's
-manager page and background, with the differences listed below. It is off by default. This version
-reviews plans but does not request Fanatical download links (link requests stay disabled until the
-separately approved live validation), so no transfer starts from Fanatical. This document records the
-architecture, every difference from HB and the rules later phases must follow.
+manager page and background, with the differences listed below. It is off by default. Download links
+are requested one file at a time and accepted only on the link host observed in Phase 6 live
+validation (see "Observed Fanatical link behavior"). This document records the architecture, every
+difference from HB and the rules later phases must follow.
 
 ## Reference implementation and parity
 
@@ -27,7 +27,7 @@ Every difference a person can see, with its reason (each source difference is al
 | Sync your Humble Library to find direct downloads | Scan your Fanatical purchases with the importer on Fanatical’s Orders page | FAN's equivalent operation |
 | Account-unidentified notice: Confirm same Humble account; Forget download account confirmation | Another-account notice and settings: Reset linked Fanatical account (confirmed) | FAN links the account from an agreeing order and never replaces it; reset is the only recovery |
 | Account not identified: confirm the account | Fanatical did not confirm the account or its email is not verified: check the connection | Fanatical identifies the account from the session; unverified email is the provider's download gate |
-| Guarded preview wording (validation builds only) | You can review download plans. This version does not request Fanatical download links yet | Link requests are disabled until live validation |
+| Guarded preview wording (validation builds only) | You can review download plans. This version does not request Fanatical download links yet | Shown only when link requests are switched off (`LINK_REQUESTS`) |
 | Presets include Python backup tool compatible | Not offered | It reproduces a Humble-specific tool |
 | Omit the Humble bundle prefix | Hidden | Fanatical names have no Humble prefix |
 | Content types: Books, Comics, Audiobooks, Games, Software, Videos | Also Audio, with its own format group (it wraps to its own row, as HB's groups do when they do not fit) | Fanatical sells music and sound effects |
@@ -133,7 +133,7 @@ durable recovery, discovery scheduling, history accounting and duplicate-transfe
   `fanaticalDownloadDataClearedAt`; session storage holds `fanaticalDownloadProviderTabs`. None of them
   is in the library backup, restored or cleared with the library, or observed by purchase sharing.
   Clearing manager data removes the database, the association and the registrations, and nothing else.
-- **Guarded preview:** while `LINK_REQUESTS` is disabled, the adapter answers every link request with
+- **Guarded preview:** if `LINK_REQUESTS` is switched off, the adapter answers every link request with
   `validation-disarmed`: the engine holds queued work without using its attempts, and the manager state
   reports `validationDisarmed`, as in HB's guarded preview.
 
@@ -176,7 +176,11 @@ Evidence classes: **observed** (read-only structure of a real account, 2026-12-1
   products `is_group` entries are the content and other entries (code files) are supplements.
   Otherwise `is_group` entries are archives (`aggregate`).
 - Content type: `display_type`, then `type` (observed comic-bundle products with `type: book` and
-  `display_type: comic`).
+  `display_type: comic`). The saved library keeps comics as books (Fanatical Library's identity kind);
+  once an order is read, the type Fanatical reports for each product decides the item's type for
+  folders and the manager's filters (`observedPurchase`). No rule guesses a type from titles or
+  formats: an unread purchase keeps the saved type. Live: the 155 products of the three comic bundles
+  (PDF, CBZ, EPUB) all report `comic` and go to Comics; the 14 direct ebooks stay in Books.
 - Format: the media format, from `format`, else the file extension. A ZIP of audio or an audiobook
   takes the media format its file name names when it names exactly one (`_MP3`, `(WAV)`); otherwise
   it stays `zip`. The file name keeps the real extension.
@@ -211,11 +215,31 @@ fixture, apart from admission (refunded or removed products are not accessible).
 - **Provider codes:** 401/403 `signin`; 429 `rate-limited` with Retry-After; 404 `not-found`; 408/5xx,
   network and timeouts `transient`; other replies `incompatible`; an unverified email
   `account-unavailable` with reason `email-unverified` (link requests only).
-- **Link requests:** `LINK_REQUESTS` is disabled with no allowed hosts, so `acquire` returns
-  `validation-disarmed` without contacting Fanatical, and `allowUrl` accepts nothing. Enabled, a
-  request re-checks the saved purchase, its order reference and the associated account. It accepts
-  only an HTTPS link without credentials or a port, on an allowed host, whose provider key names the
-  requested file. Only `/api/user/download/{orderId}/{fileId}` is ever built.
+- **Link requests:** `LINK_REQUESTS` is enabled with one allowed host,
+  `fan-dl-lon.lon1.cdn.digitaloceanspaces.com` (exact host or its subdomains). A request re-checks the
+  saved purchase, its order reference and the associated account; the page then compares its signed-in
+  account with the associated one and sends nothing for another account. A link is accepted only over
+  HTTPS without credentials or a port, on the allowed host, with a provider key naming the requested
+  file. A link on any other host fails as `incompatible` and holds the queue without a transfer, so a
+  new Fanatical link host fails safely and shows as a compatibility problem. Only
+  `/api/user/download/{orderId}/{fileId}` is ever built.
+
+### Observed Fanatical link behavior (Phase 6, 2026-12-17)
+
+Recorded by the guarded live hosts without keeping any link (host, parameter names and shapes only):
+
+- Reply: `200` JSON with exactly `signedGetUrl` and `key`; `key` is `uploads/<MD5>.<file name>`, the
+  MD5 being Fanatical's published checksum of the file.
+- Link: `https://fan-dl-lon.lon1.cdn.digitaloceanspaces.com/uploads/<MD5>.<file name>` with AWS SigV4
+  query parameters (`X-Amz-Algorithm`, `X-Amz-Content-Sha256`, `X-Amz-Credential`, `X-Amz-Date`,
+  `X-Amz-Expires=3600`, `X-Amz-Signature`, `X-Amz-SignedHeaders`, `x-amz-checksum-mode`, `x-id`). Every
+  one of the 27 links requested in Chrome and Firefox used this host.
+- Response: no redirect; served through Cloudflare; `Content-Disposition: attachment` with the
+  provider file name; byte ranges supported (`206`, `Accept-Ranges: bytes`); `Cache-Control:
+  max-age=604800`. A link can be reused within its hour (the manager does not rely on it; a resumed
+  transfer continues the browser's own download, and a retry requests a new link).
+- Browser file names: Chrome and Firefox both saved each file under the planned name and folder; the
+  provider's own name (for example `VPA_Bite_Digital.pdf`) is kept as Fanatical lists it.
 
 ## Backups, incremental plans and portable history
 
@@ -281,6 +305,29 @@ of reading its bytes. History import reads three records per history record (150
 same change would shorten import in both extensions. Neither was changed here: both are HB's code
 and behave as in HB.
 
+### Defects found in live validation and corrected in FAN (HB follow-ups)
+
+- **A repaired copy beside a damaged one.** A repair is saved beside the damaged copy (the browser
+  numbers it, for example `name (1).pdf`; nothing is overwritten) and history records that name. A
+  Full check read only the first copy at the expected place, the damaged one, and kept reporting the
+  file as different. A Full check now reads every copy at the expected place (up to five,
+  `toHash`), and a verified copy decides. HB 1.2.0 has the same code; it needs the same change.
+- **Permission missing when the background starts.** If the downloads permission is gone when the
+  background starts (removed while it was not running, so no removal event arrived), unfinished work
+  is held as on removal ("Held group. Download permission was removed.") instead of showing as in
+  progress with nothing observing it. Transfers the browser finished meanwhile are recorded once the
+  permission returns. HB's startup has the same gap.
+- **A Fanatical tab signed in to another account** sent the link request and the reply was refused
+  afterwards; the page now refuses before sending (FAN-only code).
+
+### Outstanding acceptance checklist
+
+- Repeat purchase in an undated shared folder: correct in HB and FAN before FAN's public release (below).
+- Firefox file snapshot during a Full check (below): investigate separately.
+- HB follow-ups for the two corrected shared-code defects above.
+- Other Fanatical link hosts: only the London host was observed (one account, one region). Another host
+  fails safely as `incompatible`; observe and add it if a compatibility report shows one.
+
 ### Recorded behaviors inherited from HB (no FAN difference)
 
 - **Repeat purchase in an undated shared folder.** Both purchases expect one folder, so the
@@ -291,6 +338,13 @@ and behave as in HB.
   The same data shape gives the same result with HB's own background (reproduced in a scratch harness
   against HB 1.2.0, read-only). Nothing is overwritten: the files arrive as new copies. Changing this
   would mean changing HB's planning rules in both extensions.
+  **Outstanding release requirement (accepted 2026-12-16):** this must be corrected in both HB and FAN
+  before FAN's public release, as a separate coordinated maintenance task. Duplicate-purchase
+  optimization must never suppress a necessary provider update.
+- **Finished groups are counted as held when the permission is removed.** Removing the downloads
+  permission holds every group still marked active, including groups whose files all finished
+  ("7 groups held" with one unfinished file in the live run). Releasing a finished group changes
+  nothing. Inherited from HB's removal path, unchanged.
 - **A file growing while Firefox reads it.** Firefox keeps the size a file had when it was chosen and
   reads only those bytes, so an append during a Full check is not seen: the checksum describes the
   file as chosen, never a mix of old and new contents. Chrome refuses the read and reports the file as
@@ -333,13 +387,23 @@ and behave as in HB.
   file records): manager rendering and planning, HB's backup-scale operations, and real Quick and Full
   checks of folders on disk.
 
-Not yet verified: Chrome's optional-permission prompt (headless Chrome cannot accept it), Firefox
-container isolation in a real browser (covered by unit tests only), the folder dialogs themselves
-(automation answers them, see above), and interaction parity by running the same clicks against HB
-(HB's own backup runs and a scratch reproduction stand in, see the Phase 5 report).
+- `tests/download-fanatical-types.test.mjs`: comics typed from the read order (folders and filters),
+  with a negative control.
+- `tests/download-fanatical-backup-copies.test.mjs`: a Full check reads every copy at the expected
+  place, with a negative control.
+
+Live validation (Phase 6, real purchases, guarded dedicated profiles): Chrome's real optional-permission
+prompt, real transfers in Chrome and Firefox, pause and resume, cancel in the browser and retry, worker
+restarts while paused and while transferring, duplicate prevention, Full verification against
+Fanatical's MD5s, a damaged copy and its incremental repair, account isolation and a missing tab.
+
+Not yet verified: Firefox container isolation in a real browser (covered by unit tests only), the
+folder dialogs themselves (automation answers them, see above), and interaction parity by running the
+same clicks against HB (HB's own backup runs and a scratch reproduction stand in, see the Phase 5
+report).
 
 ## Boundaries for later phases
 
 - Signed links stay in memory between the link request and `downloads.download()`.
-- Link requests stay disabled, with no allowed host, until the separately approved live validation gates
-  establish Fanatical's link hosts.
+- Link hosts change only from observed Fanatical behavior; an unobserved host is never admitted by
+  pattern.

@@ -18,15 +18,18 @@
    - The provider account is associated with a saved library only when a signed-in session reads an
      order whose ID, saved order reference and purchase membership all agree with that library. An
      association is never replaced by another account; only an explicit reset in the manager removes it.
-   - Download-link requests are disabled, and no link host is accepted, until live validation
-     establishes Fanatical's link hosts (LINK_REQUESTS). While disabled, the engine holds queued work
-     as a guarded preview (validation-disarmed). The order-wide "download all" endpoint is never used. */
+   - A download link is accepted only on a host Fanatical was observed to sign links for
+     (LINK_REQUESTS, established by live validation on 2026-12-17), over https with no port. A link on
+     any other host fails as incompatible and holds the queue without a transfer. Turning LINK_REQUESTS
+     off holds queued work as a guarded preview (validation-disarmed). The order-wide "download all"
+     endpoint is never used. */
 (function (global) {
   'use strict';
   const D = () => global.LibraryDownloads;
   const PROVIDER = 'fanatical', ROOT = 'Fanatical Library', ORIGIN = 'https://www.fanatical.com';
-  // Release seam. Tests replace this exact line; release code keeps it.
-  const LINK_REQUESTS = Object.freeze({ enabled: false, hosts: Object.freeze([]) });
+  // Release seam. Tests replace this exact line; release code keeps it. The host is the one Fanatical
+  // signed every observed file link for (DigitalOcean Spaces, London, served through Cloudflare).
+  const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze(['fan-dl-lon.lon1.cdn.digitaloceanspaces.com']) });
   // Development test packages list their local synthetic file server here; release packages list none.
   const TEST_ORIGINS = Object.freeze([]);
   // The only page allowed to send Download Manager requests: the packaged manager page.
@@ -106,9 +109,11 @@
   }
 
   // One file's download link. Called only when LINK_REQUESTS allows it. Never the order-wide endpoint.
-  async function requestLinkInPage(orderId, fileId, timeoutMs) {
+  // expected: the associated account digest. A tab signed in to another account sends no request.
+  async function requestLinkInPage(orderId, fileId, expected, timeoutMs) {
     const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
     if (![orderId, fileId].every(v => typeof v === 'string' && /^[0-9a-f]{24}$/u.test(v))) return { ok: false, code: 'invalid-request' };
+    if (typeof expected !== 'string' || !/^[0-9a-f]{64}$/u.test(expected)) return { ok: false, code: 'invalid-request' };
     let auth = null;
     try { auth = JSON.parse(localStorage.getItem('bsauth') || 'null'); } catch { auth = null; }
     const token = typeof auth?.token === 'string' ? auth.token : '';
@@ -116,6 +121,7 @@
     const user = typeof auth.userId === 'string' && auth.userId ? auth.userId : typeof auth._id === 'string' ? auth._id : '';
     if (!user) return { ok: false, code: 'account-unavailable' };
     const account = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fanatical-account:' + user)));
+    if (account !== expected) return { ok: false, code: 'account', account };
     if (auth.email_confirmed === false) return { ok: false, code: 'account-unavailable', reason: 'email-unverified', account };
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -414,6 +420,24 @@
   // Humble's order; Fanatical's keys are stable hashes, so the position is kept beside them.
   const listingOrder = (a, b) => (a?.providerRef?.position ?? 0) - (b?.providerRef?.position ?? 0) || (a.fileKey < b.fileKey ? -1 : a.fileKey > b.fileKey ? 1 : 0);
 
+  // The saved library keeps comics as books (Fanatical Library's identity kind, shared with Galactic
+  // Library). An order Fanatical returned names each product's own type, and the files read from it carry
+  // that type: once observed, it decides the item's type for the manager's filters and folders. Without an
+  // observation (an unread purchase, a game without files) the saved type stays.
+  function observedPurchase(purchase, observed) {
+    if (!object(purchase) || !Array.isArray(purchase.items) || !(observed instanceof Map) || !observed.size) return purchase;
+    let changed = false;
+    const items = purchase.items.map(i => {
+      const type = observed.get(i.itemId);
+      if (!Object.hasOwn(CONTENT, type ?? '') || type === i.contentType) return i;
+      changed = true; return { ...i, contentType: type };
+    });
+    if (!changed) return purchase;
+    return { ...purchase, items, ...(object(purchase.itemKinds) ? { itemKinds: items.reduce((o, i) => { o[i.contentType] = (o[i.contentType] ?? 0) + 1; return o; }, {}) } : {}) };
+  }
+  const observedTypesOfFiles = files => new Map((files ?? []).filter(f => !f?.supplemental && Object.hasOwn(CONTENT, f?.contentType ?? '')).map(f => [f.itemId, f.contentType]));
+  const observedTypesOfRecord = record => new Map((record?.items ?? []).filter(i => i?.resolution === 'verified' && Object.hasOwn(CONTENT, i.contentType ?? '')).map(i => [i.itemId, i.contentType]));
+
   // ------------------------------------------------------------ download links
   function allowUrl(url) {
     if (url instanceof URL && TEST_ORIGINS.includes(url.origin) && !url.username && !url.password) return true;
@@ -441,7 +465,7 @@
         const saved = await association.get(inv.accountId);
         if (!saved || saved !== ref.account) return fail('account');
         linkPath(purchase.orderId, ref.fileId);
-        const reply = await remote.call(requestLinkInPage, [purchase.orderId, ref.fileId], saved);
+        const reply = await remote.call(requestLinkInPage, [purchase.orderId, ref.fileId, saved], saved);
         if (reply?.ok !== true) return fail(reply?.code ?? 'transient', reply?.reason ? { reason: reply.reason } : {});
         if (reply.account !== saved) return fail('account');
         let url;
@@ -455,6 +479,6 @@
     };
   }
 
-  global.FanaticalDownloads = Object.freeze({ PROVIDER, ROOT, ORIGIN, MANAGER_PAGE, READY, STAGES, STATE_KEYS, ACCOUNTS_KEY, LIMITS, LINK_REQUESTS, archiveMediaFormat, contentTypeOf, readOrderInPage, requestLinkInPage,
+  global.FanaticalDownloads = Object.freeze({ PROVIDER, ROOT, ORIGIN, MANAGER_PAGE, READY, STAGES, STATE_KEYS, ACCOUNTS_KEY, LIMITS, LINK_REQUESTS, archiveMediaFormat, contentTypeOf, observedPurchase, observedTypesOfFiles, observedTypesOfRecord, readOrderInPage, requestLinkInPage,
     validOrderReply, inventory, sameScope, listingOrder, associate, storedAssociation, orderReference, orderAgreement, admit, registrationOf, createRemote, createReader, allowUrl, linkPath, backgroundProvider });
 })(globalThis);

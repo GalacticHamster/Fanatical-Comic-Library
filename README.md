@@ -58,8 +58,9 @@ pages and controls as Humble Library's Download Manager. It is off by default:
 select **Enable Download Manager**, keep a signed-in Fanatical tab open, and the
 browser asks for the optional `downloads` permission when you first start a
 reviewed plan. Archives of all editions are listed but not selected by default.
-This version reviews plans but does not yet request Fanatical download links, so
-transfers do not start. See the [Download Manager design](docs/download-management.md).
+Starting a plan requests a short-lived link for each selected file in the
+signed-in Fanatical tab, and the browser downloads it from Fanatical's delivery
+service. See the [Download Manager design](docs/download-management.md).
 
 ## Matching policy
 

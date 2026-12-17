@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {copy} from './download-fixture.mjs';
 import {fixture, filesOf} from './download-fanatical-reference.mjs';
 import {projectOrderHistory} from '../src/projection.mjs';
-import {ACCOUNT, USER, OTHER_USER, SOURCE, SEAM, digestOf, purchaseRef, adapter, page, reply, ordersFrom, savedState, memoryAssociation, pageRemote, browser} from './download-fanatical-harness.mjs';
+import {ACCOUNT, USER, OTHER_USER, SOURCE, SEAM, RELEASE_HOST, digestOf, purchaseRef, adapter, page, reply, ordersFrom, savedState, memoryAssociation, pageRemote, browser} from './download-fanatical-harness.mjs';
 
 const ctx = adapter(), F = ctx.FanaticalDownloads, D = ctx.LibraryDownloads, P = ctx.LibraryDownloadPaths;
 const manifest = fixture('manifest.json');
@@ -189,8 +189,17 @@ test('without an associated account, a tab whose account cannot see the order de
   assert.equal((await slow.call(F.readOrderInPage, ['5f00000000000000000000a2'], null)).code, 'transient', 'a page that never answers times out');
 });
 
-test('release code makes no download-link request and accepts no link', async () => {
+test('release code accepts links only on the observed Fanatical link host', async () => {
   assert.equal(SOURCE.split(SEAM).length, 2, 'the release seam is present exactly once and unchanged');
+  assert.equal(F.LINK_REQUESTS.enabled, true); assert.deepEqual([...F.LINK_REQUESTS.hosts], [RELEASE_HOST]);
+  assert.equal(F.allowUrl(new URL(`https://${RELEASE_HOST}/uploads/0123456789abcdef0123456789abcdef.Some%20Book.epub?X-Amz-Expires=3600&X-Amz-Signature=s`)), true);
+  for (const u of [`http://${RELEASE_HOST}/f.pdf`, `https://${RELEASE_HOST}:8443/f.pdf`, `https://user:pw@${RELEASE_HOST}/f.pdf`, `https://${RELEASE_HOST}.example.test/f.pdf`, `https://x${RELEASE_HOST}/f.pdf`,
+    'https://fan-dl-nyc.nyc3.cdn.digitaloceanspaces.com/f.pdf', 'https://lon1.cdn.digitaloceanspaces.com/f.pdf', 'https://www.fanatical.com/x', 'https://cdn.fanatical.com/f.pdf', 'https://d1.cloudfront.net/f.pdf'])
+    assert.equal(F.allowUrl(new URL(u)), false, u);
+});
+
+test('link requests switched off: no download-link request and no link', async () => {
+  const F = adapter({disarmed: true}).FanaticalDownloads;
   assert.equal(SOURCE.split('const TEST_ORIGINS = Object.freeze([]);').length, 2, 'release code admits no test link origin');
   assert.equal(SOURCE.split("ORIGIN = 'https://www.fanatical.com'").length, 2, 'release code talks only to Fanatical');
   assert.ok(!/download\/[^'"`]*\/all\//u.test(SOURCE) && !/\/all\/'/u.test(SOURCE), 'the order-wide endpoint never appears');
@@ -200,7 +209,7 @@ test('release code makes no download-link request and accepts no link', async ()
   const file = records[0].result.record.files[0];
   const provider = F.backgroundProvider({state: async () => state, association, remote});
   assert.deepEqual(copy(await provider.acquire({accountId: ACCOUNT, file})), {ok: false, code: 'validation-disarmed'});
-  for (const u of ['https://www.fanatical.com/x', 'https://cdn.fanatical.com/f.pdf', 'https://d1.cloudfront.net/f.pdf']) assert.equal(F.allowUrl(new URL(u)), false, u);
+  for (const u of ['https://www.fanatical.com/x', `https://${RELEASE_HOST}/f.pdf`, 'https://d1.cloudfront.net/f.pdf']) assert.equal(F.allowUrl(new URL(u)), false, u);
 });
 
 test('synthetic link requests: one file, the associated account, an allowed host and the requested file only', async () => {
@@ -220,13 +229,18 @@ test('synthetic link requests: one file, the associated account, an allowed host
     assert.equal((await acquire(link({signedGetUrl}))).code, 'incompatible', signedGetUrl);
   assert.equal((await acquire(link({key: 'ffffffffffffffffffffffffffffffff.another-file.pdf'}))).code, 'incompatible', 'a link for another file');
   assert.equal((await acquire(link(), {user: OTHER_USER})).code, 'account');
+  // A tab signed in to another account sends no link request at all.
+  const other = page({user: OTHER_USER, respond: () => { throw Error('no request'); }});
+  assert.equal((await G.backgroundProvider({state: async () => state, association, remote: pageRemote(G, other)}).acquire({accountId: ACCOUNT, file})).code, 'account');
+  assert.equal(other.requests.length, 0, 'no request under another account');
+  assert.equal((await other.run(G.requestLinkInPage, orders[0]._id, file.providerRef.fileId, null, 20000)).code, 'invalid-request', 'a link request always names the expected account');
   assert.deepEqual(await acquire(link(), {emailConfirmed: false}), {ok: false, code: 'account-unavailable', reason: 'email-unverified'});
   assert.equal((await acquire(link(), {item: {file: {...file, providerRef: {...file.providerRef, productId: '5f0000000000000000000fff'}}}})).code, 'not-entitled');
   assert.equal((await acquire(link(), {item: {file: {...file, providerRef: {...file.providerRef, account: digestOf(OTHER_USER)}}}})).code, 'account');
   assert.equal((await acquire(async () => reply({}, 401))).code, 'signin');
   assert.throws(() => G.linkPath(orders[0]._id, 'all')); assert.throws(() => G.linkPath('all', file.providerRef.fileId));
   const pg = page({respond: () => { throw Error('no request'); }});
-  for (const args of [['all', file.providerRef.fileId], [orders[0]._id, 'all'], [orders[0]._id, '../x']]) assert.equal((await pg.run(G.requestLinkInPage, ...args, 20000)).code, 'invalid-request');
+  for (const args of [['all', file.providerRef.fileId], [orders[0]._id, 'all'], [orders[0]._id, '../x']]) assert.equal((await pg.run(G.requestLinkInPage, ...args, digestOf(USER), 20000)).code, 'invalid-request');
   assert.equal(pg.requests.length, 0);
 });
 

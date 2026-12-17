@@ -116,7 +116,18 @@
       "path": "src/download-backup.js",
       "source": "download-backup.js",
       "sourceSha256": "289d50af9bd7fae6e5b31e75165a8822a0137ef41434c27aa7664cc4c6441698",
-      "note": "Copied unchanged from HB v1.2.0."
+      "differences": [
+        {
+          "reason": "A full check reads every copy at the expected place (download-backup.js toHash): a damaged copy no longer hides a good repair the browser saved beside it under a numbered name, as observed in Phase 6 live validation. HB has the same defect; recorded as an HB follow-up.",
+          "from": "  // Resolves a result after checksums were computed",
+          "to": "  // The local files a checksum read covers for one result: every size-only candidate; up to five of an\n  // ambiguous result or of several copies at the expected place (a damaged copy there never hides a\n  // good one beside it, such as a repair the browser saved under a numbered name); otherwise the chosen file.\n  function toHash(r) {\n    if (r.reason === 'size-only') return r.candidates;\n    if (r.state === 'ambiguous') return r.candidates.slice(0, 5);\n    if (r.reason === 'several-copies') return r.candidates.filter(c => c.rank === 'path').slice(0, 5);\n    return r.chosen ? [r.chosen] : [];\n  }\n  // Resolves a result after checksums were computed"
+        },
+        {
+          "reason": "A full check reads every copy at the expected place (download-backup.js toHash): a damaged copy no longer hides a good repair the browser saved beside it under a numbered name, as observed in Phase 6 live validation. HB has the same defect; recorded as an HB follow-up.",
+          "from": "checksumResult, resolve, looksLikeEpub",
+          "to": "checksumResult, toHash, resolve, looksLikeEpub"
+        }
+      ]
     },
     {
       "path": "src/download-backup-access.js",
@@ -184,9 +195,9 @@
           "to": "    const db = await S.indexedDB(global.indexedDB, 'fan-downloads-' + H.PROVIDER);\n    const provider = H.backgroundProvider({ state, association, remote });"
         },
         {
-          "reason": "No migration: access follows only the opt-in and the permission.",
+          "reason": "No migration: access follows only the opt-in and the permission. Work left active when the background starts without the permission (removed while it was not running) is held as on removal (observed in Phase 6 live validation; HB follow-up).",
           "from": "  // Downloads start only after the earlier storage has moved: until then the engine sees no\n  // downloads permission, so nothing is started from a half-migrated queue.\n  async function migrate({ db, engine }) {\n    try { migration = await M.migrate({ area, db, provider: H.PROVIDER }); }\n    catch (error) { migration = { state: 'error', error: D.redact(error?.message ?? error) }; }\n    engine.setDownloads(migration.state === 'done' && await optedIn() && await hasDownloadPermission() ? chrome.downloads : null);\n    if (migration.state === 'done') engine.pump();\n  }",
-          "to": "  // FAN has no earlier download storage to move: downloads follow the opt-in and the permission.\n  async function migrate({ engine }) {\n    engine.setDownloads(await optedIn() && await hasDownloadPermission() ? chrome.downloads : null);\n    engine.pump();\n  }"
+          "to": "  // FAN has no earlier download storage to move: downloads follow the opt-in and the permission.\n  async function migrate({ engine }) {\n    const enabled = await optedIn(), allowed = enabled && await hasDownloadPermission();\n    engine.setDownloads(allowed ? chrome.downloads : null);\n    // Work left running or waiting without the permission (removed while the background was not\n    // running, so no removal event arrived) is held as on removal, never shown as progressing.\n    if (enabled && !allowed) {\n      const { counts } = await engine.status({ states: [], limit: 0 });\n      if (['downloading', 'starting', 'signing', 'queued', 'retry-wait'].some(k => counts[k] > 0)) await engine.command('pause-all', [], { holdWaiting: true });\n    }\n    engine.pump();\n  }"
         },
         {
           "reason": "Orders are read through the adapter's reader, which checks the saved account, the exact order, its saved reference and purchase membership, and learns or enforces the provider account.",
@@ -323,6 +334,16 @@
           "reason": "The page labels archives and leaves them out of the preferred format choice.",
           "from": "contentType: f.contentType, supplemental: f.supplemental, stale: Boolean(f.staleSince) }));",
           "to": "contentType: f.contentType, supplemental: f.supplemental, ...(f.aggregate === true ? { aggregate: true } : {}), stale: Boolean(f.staleSince) }));"
+        },
+        {
+          "reason": "Fanatical's saved library keeps comics as books (Fanatical Library's identity kind); the type Fanatical reports for each product in a read order decides the item's type for folders and the manager's filters (download-fanatical.js observedPurchase).",
+          "from": "        const category = classified ? existing?.category ?? P.purchaseCategory(p, files, organization.categories) : null;",
+          "to": "        const category = classified ? existing?.category ?? P.purchaseCategory(H.observedPurchase(p, H.observedTypesOfFiles(files)), files, organization.categories) : null;"
+        },
+        {
+          "reason": "Fanatical's saved library keeps comics as books (Fanatical Library's identity kind); the type Fanatical reports for each product in a read order decides the item's type for folders and the manager's filters (download-fanatical.js observedPurchase).",
+          "from": "purchases: inv.purchases.map(p => { const r = records.get(p.purchaseId); return {",
+          "to": "purchases: inv.purchases.map(native => { const r = records.get(native.purchaseId), p = H.observedPurchase(native, H.observedTypesOfRecord(r)); return {"
         }
       ]
     },
@@ -356,6 +377,11 @@
           "reason": "History file capacity: Fanatical identities are longer than Humble's (a purchase ID carries a 64-hex digest of the order ID in place of the raw ID), so a record takes about 1.5 times the bytes. Measured at 50,000 files a history is 43 MiB, over HB's 32 MiB. FAN writes the file without indentation and accepts up to 48 MiB, keeping at least HB's capacity while the text stays well under the browsers' message limits. The record limit is HB's.",
           "from": "if (file.size > 32 * 1024 * 1024) { say('dl-history-port-status', IMPORT_ERRORS['too-large']); return; }",
           "to": "if (file.size > 48 * 1024 * 1024) { say('dl-history-port-status', IMPORT_ERRORS['too-large']); return; }"
+        },
+        {
+          "reason": "A full check reads every copy at the expected place (download-backup.js toHash): a damaged copy no longer hides a good repair the browser saved beside it under a numbered name, as observed in Phase 6 live validation. HB has the same defect; recorded as an HB follow-up.",
+          "from": "for (const c of (r.reason === 'size-only' ? r.candidates : r.state === 'ambiguous' ? r.candidates.slice(0, 5) : [r.chosen])) {",
+          "to": "for (const c of B.toHash(r)) {"
         }
       ]
     },

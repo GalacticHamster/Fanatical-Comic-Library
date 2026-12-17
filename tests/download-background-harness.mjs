@@ -10,7 +10,7 @@ import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 import {settle, fakeDownloads} from './download-fixture.mjs';
 import {fixture} from './download-fanatical-reference.mjs';
-import {ACCOUNT, SOURCE, SEAM, page, reply, ordersFrom, savedState} from './download-fanatical-harness.mjs';
+import {ACCOUNT, SOURCE, SEAM, DISARMED, page, reply, ordersFrom, savedState} from './download-fanatical-harness.mjs';
 
 export const copy = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 export const EXT = 'a'.repeat(32), MANAGER = `chrome-extension://${EXT}/src/downloads.html`;
@@ -37,8 +37,10 @@ export function fanaticalPage(options = {}) {
 // shared: { db, area, downloads, session } of an earlier instance (a restarted worker keeps them).
 // replace: file -> [from, to] (negative controls run a deliberately weakened copy; each must apply once).
 // orders: the orders saved in the library and served by the default tab.
-export async function background({orders = ORDERS, links = false, enabled = true, permission = true, state = savedState(orders), shared = null, tabs = null, replace = {}} = {}) {
-  const sources = links ? {'download-fanatical.js': SOURCE.replace(SEAM, `const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze(${JSON.stringify([LINK_HOST])}) });`)} : {};
+// links: true admits the synthetic link host; false switches link requests off (a guarded preview);
+// release: true runs the released link policy unchanged (the synthetic host is not admitted).
+export async function background({orders = ORDERS, links = false, release = false, enabled = true, permission = true, state = savedState(orders), shared = null, tabs = null, replace = {}} = {}) {
+  const sources = release ? {} : {'download-fanatical.js': SOURCE.replace(SEAM, links ? `const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze(${JSON.stringify([LINK_HOST])}) });` : DISARMED)};
   for (const [file, [from, to]] of Object.entries(replace)) {
     const text = sources[file] ?? fs.readFileSync(new URL('../src/' + file, import.meta.url), 'utf8');
     assert.equal(text.split(from).length, 2, 'the negative control applies once: ' + from);

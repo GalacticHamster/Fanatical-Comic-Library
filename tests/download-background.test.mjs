@@ -11,9 +11,9 @@ const purchaseIds = b => b.F.inventory(savedState(ORDERS)).purchases.map(p => p.
 const ebookIds = b => b.F.inventory(savedState([EBOOKS])).purchases.map(p => p.purchaseId);
 
 test('release defaults: disabled, no permission request, no tab registration and no provider request', async () => {
-  const b = await background({enabled: false, permission: false});
+  const b = await background({enabled: false, permission: false, release: true});
   const status = await b.request('state');
-  assert.equal(status.experimental, false); assert.equal(status.permission, false); assert.equal(status.validationDisarmed, true);
+  assert.equal(status.experimental, false); assert.equal(status.permission, false); assert.equal(status.validationDisarmed, false);
   assert.equal(status.providerTabs, 0);
   b.register(); await settle();
   assert.deepEqual(b.session.data, {}, 'a disabled manager keeps no tab registration');
@@ -119,7 +119,20 @@ test('negative control: accepting any extension page would let Options send mana
   assert.equal((await b.request('state', {}, {id: EXT, url: `chrome-extension://${EXT}/src/options.html`})).experimental, true);
 });
 
-test('release code holds a reviewed plan as a guarded preview: no link request and no transfer', async () => {
+test('released link policy: a link on a host Fanatical was not observed to use holds the queue without a transfer', async () => {
+  const b = await background({release: true});
+  await checked(b);
+  const plan = await b.request('plan', {purchaseIds: ebookIds(b), policy: {}, expectedAccount: ACCOUNT});
+  const queued = await b.request('enqueue', {purchaseIds: ebookIds(b), policy: {}, fileKeys: plan.entries.filter(e => e.include).map(e => e.fileKey), stamp: plan.stamp, expectedAccount: ACCOUNT});
+  assert.equal(queued.added, 4); await settle(100);
+  const status = await b.request('state');
+  assert.equal(status.validationDisarmed, false); assert.equal(status.blocked?.reason, 'incompatible');
+  assert.equal(b.pages[7].page.links.length, 1, 'one link is requested, then the queue holds');
+  assert.equal(b.downloads.calls.filter(c => c.op === 'download').length, 0);
+  assert.equal(status.counts.failed ?? 0, 0, 'held work keeps its attempts');
+});
+
+test('link requests switched off hold a reviewed plan as a guarded preview: no link request and no transfer', async () => {
   const b = await background();
   await checked(b);
   const plan = await b.request('plan', {purchaseIds: ebookIds(b), policy: {}, expectedAccount: ACCOUNT});
@@ -186,6 +199,19 @@ test('permission: removal holds queued work and keeps records; regrant does not 
   await b.setPermission(true); await settle(100);
   assert.equal(b.downloads.calls.filter(c => c.op === 'download').length, before, 'held work waits for Resume');
   assert.equal(b.requested.length, 0);
+});
+
+test('permission missing when the worker starts (removed while it was not running): active work is held, not shown as progressing', async () => {
+  const b = await background({links: true});
+  await checked(b);
+  const plan = await b.request('plan', {purchaseIds: ebookIds(b), policy: {}, expectedAccount: ACCOUNT});
+  await b.request('enqueue', {purchaseIds: ebookIds(b), policy: {}, fileKeys: plan.entries.filter(e => e.include).map(e => e.fileKey), stamp: plan.stamp, expectedAccount: ACCOUNT});
+  for (let i = 0; i < 400 && b.downloads.calls.filter(c => c.op === 'download').length < 2; i++) await new Promise(r => setTimeout(r, 25));
+  const restarted = await background({links: true, permission: false, shared: b.shared, tabs: b.pages}); await settle(100);
+  const s = await restarted.request('state');
+  assert.equal(s.permission, false); assert.equal(s.paused, true); assert.ok(s.heldSessions >= 1, 'the group is held for the permission: ' + JSON.stringify(s.counts));
+  await restarted.setPermission(true); await settle(100);
+  assert.equal(b.downloads.calls.filter(c => c.op === 'download').length, 2, 'nothing new starts, also after the permission returns: held work waits for Resume');
 });
 
 test('turning the manager off holds work and keeps every record; the tab registration is not renewed', async () => {

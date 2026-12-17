@@ -12,14 +12,18 @@ export const USER = '5fa000000000000000000001', OTHER_USER = '5fb000000000000000
 export const digestOf = user => createHash('sha256').update('fanatical-account:' + user).digest('hex');
 export const purchaseRef = orderId => createHash('sha256').update(String(orderId)).digest('hex');
 export const SOURCE = fs.readFileSync(new URL('../src/download-fanatical.js', import.meta.url), 'utf8');
-export const SEAM = 'const LINK_REQUESTS = Object.freeze({ enabled: false, hosts: Object.freeze([]) });';
+// The link host observed in live validation, and the release line that admits only it.
+export const RELEASE_HOST = 'fan-dl-lon.lon1.cdn.digitaloceanspaces.com';
+export const SEAM = `const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze(['${RELEASE_HOST}']) });`;
+export const DISARMED = 'const LINK_REQUESTS = Object.freeze({ enabled: false, hosts: Object.freeze([]) });';
 const BASE = ['download-store.js', 'download-paths.js', 'download-core.js'];
 
-// The adapter as released, or with link requests enabled for synthetic signing tests.
-export function adapter({links = null} = {}) {
-  if (!links) return load([...BASE, 'download-fanatical.js']);
+// The adapter as released; with link requests switched off (disarmed); or with link requests
+// admitting the given synthetic hosts for signing tests.
+export function adapter({links = null, disarmed = false} = {}) {
+  if (!links && !disarmed) return load([...BASE, 'download-fanatical.js']);
   if (SOURCE.split(SEAM).length !== 2) throw Error('The link-request seam must appear exactly once.');
-  return load(BASE, {}, {'download-fanatical.js': SOURCE.replace(SEAM, `const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze(${JSON.stringify(links)}) });`)});
+  return load(BASE, {}, {'download-fanatical.js': SOURCE.replace(SEAM, disarmed ? DISARMED : `const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze(${JSON.stringify(links)}) });`)});
 }
 
 // A Fanatical page: bsauth in localStorage, and fetch answered by respond(path, init).

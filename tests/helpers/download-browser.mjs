@@ -89,7 +89,7 @@ export async function testPackage({firefox, origin}) {
   const files = new Map((await createRelease(undefined, undefined, firefox ? 'firefox' : 'chrome')).files);
   const replaceOnce = (path, from, to) => { const s = files.get(path).toString(); assert.equal(s.split(from).length, 2, `${path}: test rewrite must apply once`); files.set(path, Buffer.from(s.replace(from, to))); };
   replaceOnce('src/download-fanatical.js', "ORIGIN = 'https://www.fanatical.com'", `ORIGIN = '${origin}'`);
-  replaceOnce('src/download-fanatical.js', 'const LINK_REQUESTS = Object.freeze({ enabled: false, hosts: Object.freeze([]) });', 'const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze([]) });');
+  replaceOnce('src/download-fanatical.js', "const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze(['fan-dl-lon.lon1.cdn.digitaloceanspaces.com']) });", 'const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze([]) });');
   replaceOnce('src/download-fanatical.js', 'const TEST_ORIGINS = Object.freeze([]);', `const TEST_ORIGINS = Object.freeze(['${origin}']);`);
   // The worker's Orders-page checks accept the synthetic site, as in tests/import-progress-native.mjs.
   files.set('src/service-worker.js', Buffer.from(files.get('src/service-worker.js').toString().replaceAll('https://www.fanatical.com', origin).replaceAll(String.raw`/^https:\/\/www\.fanatical\.com\/`, String.raw`/^http:\/\/127\.0\.0\.1:\d+\/`)));

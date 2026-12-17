@@ -68,7 +68,14 @@
   }
   // FAN has no earlier download storage to move: downloads follow the opt-in and the permission.
   async function migrate({ engine }) {
-    engine.setDownloads(await optedIn() && await hasDownloadPermission() ? chrome.downloads : null);
+    const enabled = await optedIn(), allowed = enabled && await hasDownloadPermission();
+    engine.setDownloads(allowed ? chrome.downloads : null);
+    // Work left running or waiting without the permission (removed while the background was not
+    // running, so no removal event arrived) is held as on removal, never shown as progressing.
+    if (enabled && !allowed) {
+      const { counts } = await engine.status({ states: [], limit: 0 });
+      if (['downloading', 'starting', 'signing', 'queued', 'retry-wait'].some(k => counts[k] > 0)) await engine.command('pause-all', [], { holdWaiting: true });
+    }
     engine.pump();
   }
 
@@ -156,7 +163,7 @@
         let folder = existing?.folder ?? null, state = existing ? 'existing' : 'new';
         const files = filesByPurchase.get(p.purchaseId) ?? [];
         const classified = !['type', 'bundle'].includes(organization.layout);
-        const category = classified ? existing?.category ?? P.purchaseCategory(p, files, organization.categories) : null;
+        const category = classified ? existing?.category ?? P.purchaseCategory(H.observedPurchase(p, H.observedTypesOfFiles(files)), files, organization.categories) : null;
         const year = existing ? existing.year ?? P.yearFolder({ purchasedAt: p.evidenceDate }) : P.yearFolder(p);
         if (!folder) {
           folder = P.bundleFolder(p, organization);
@@ -476,7 +483,7 @@
       const records = await db.tx(['purchases'], 'readonly', async t => new Map(inv.accountId ?
         (await t.query('purchases', { prefix: [inv.accountId] })).map(r => [r.purchaseId, r]) : []));
       const label = (await area.get({ fanaticalProfileLabel: '' })).fanaticalProfileLabel;
-      return { bound: Boolean(inv.scope), accountId: inv.accountId, accountLabel: label, purchases: inv.purchases.map(p => { const r = records.get(p.purchaseId); return { purchaseId: p.purchaseId, title: p.title, purchasedAt: p.purchasedAt, folderDate: p.folderDate, dateSource: p.dateSource, firstSeenAt: p.firstSeenAt, items: p.items,
+      return { bound: Boolean(inv.scope), accountId: inv.accountId, accountLabel: label, purchases: inv.purchases.map(native => { const r = records.get(native.purchaseId), p = H.observedPurchase(native, H.observedTypesOfRecord(r)); return { purchaseId: p.purchaseId, title: p.title, purchasedAt: p.purchasedAt, folderDate: p.folderDate, dateSource: p.dateSource, firstSeenAt: p.firstSeenAt, items: p.items,
         contentTypes: [...new Set(p.items.map(i => i.contentType))], detailsLoadedAt: r?.observedAt ?? null, detailsStatus: r?.status ?? null, verifiedFiles: r?.items?.reduce((count, item) => count + (item.files ?? item.keptFiles ?? 0), 0) ?? 0 }; }) };
     },
     async 'purchase-activity'({ db }, { kind, expectedAccount }) {
