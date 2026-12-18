@@ -1,0 +1,248 @@
+{
+ "_id": "5f00000000000000000d0007",
+ "status": "COMPLETE",
+ "date": "2026-09-15T00:00:00.000Z",
+ "items": [
+  {
+   "_id": "5f00000000000000000d0008",
+   "name": "Synthetic Offer A Book 1",
+   "slug": "synthetic-offer-a-book-1",
+   "type": "book",
+   "display_type": "book",
+   "status": "fulfilled",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "noKeyDelivery": true,
+   "downloads": [
+    {
+     "_id": "5f00000000000000000d0009",
+     "files": [
+      {
+       "_id": "5f00000000000000000d000a",
+       "format": "epub",
+       "path": "8e11abcd534d9ae7a9ed19b0108564f9.synthetic_offer_a_book_1.epub",
+       "md5": "8e11abcd534d9ae7a9ed19b0108564f9",
+       "size": 1000010
+      }
+     ]
+    }
+   ],
+   "bundles": [],
+   "pickAndMix": "Synthetic Comic Pick and Mix"
+  },
+  {
+   "_id": "5f00000000000000000d000b",
+   "name": "Synthetic Offer A Book 2",
+   "slug": "synthetic-offer-a-book-2",
+   "type": "book",
+   "display_type": "book",
+   "status": "fulfilled",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "noKeyDelivery": true,
+   "downloads": [
+    {
+     "_id": "5f00000000000000000d000c",
+     "files": [
+      {
+       "_id": "5f00000000000000000d000d",
+       "format": "epub",
+       "path": "bf1803239b5ce17d1561e87fcf6bf5a5.synthetic_offer_a_book_2.epub",
+       "md5": "bf1803239b5ce17d1561e87fcf6bf5a5",
+       "size": 1000013
+      }
+     ]
+    }
+   ],
+   "bundles": [],
+   "pickAndMix": "Synthetic Comic Pick and Mix"
+  },
+  {
+   "_id": "5f00000000000000000d000e",
+   "name": "Synthetic Offer B Book",
+   "slug": "synthetic-offer-b-book",
+   "type": "book",
+   "display_type": "book",
+   "status": "fulfilled",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "noKeyDelivery": true,
+   "downloads": [
+    {
+     "_id": "5f00000000000000000d000f",
+     "files": [
+      {
+       "_id": "5f00000000000000000d0010",
+       "format": "epub",
+       "path": "b65d8564a4bedc93dc88b4817c13c52b.synthetic_offer_b_book.epub",
+       "md5": "b65d8564a4bedc93dc88b4817c13c52b",
+       "size": 1000016
+      }
+     ]
+    }
+   ],
+   "bundles": [],
+   "pickAndMix": "Synthetic Novel Pick and Mix"
+  },
+  {
+   "_id": "5f00000000000000000d0011",
+   "name": "Synthetic Same Name Offer Book",
+   "slug": "synthetic-same-name-offer-book",
+   "type": "book",
+   "display_type": "book",
+   "status": "fulfilled",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "noKeyDelivery": true,
+   "downloads": [
+    {
+     "_id": "5f00000000000000000d0012",
+     "files": [
+      {
+       "_id": "5f00000000000000000d0013",
+       "format": "epub",
+       "path": "9bab3f26cf96535512463bf6f4331c56.synthetic_same_name_offer_book.epub",
+       "md5": "9bab3f26cf96535512463bf6f4331c56",
+       "size": 1000019
+      }
+     ]
+    }
+   ],
+   "bundles": [],
+   "pickAndMix": "Synthetic Ebook Pick and Mix"
+  },
+  {
+   "_id": "5f00000000000000000d0014",
+   "name": "Synthetic Standalone Book",
+   "slug": "synthetic-standalone-book",
+   "type": "book",
+   "display_type": "book",
+   "status": "fulfilled",
+   "drm": {
+    "drm_free": true,
+    "steam": false
+   },
+   "noKeyDelivery": true,
+   "downloads": [
+    {
+     "_id": "5f00000000000000000d0015",
+     "files": [
+      {
+       "_id": "5f00000000000000000d0016",
+       "format": "epub",
+       "path": "131aa3c33460c2e6410bcadea8acb734.synthetic_standalone_book.epub",
+       "md5": "131aa3c33460c2e6410bcadea8acb734",
+       "size": 1000022
+      }
+     ]
+    }
+   ],
+   "bundles": []
+  },
+  {
+   "_id": "5f00000000000000000d0017",
+   "name": "Synthetic Offer C Game 1",
+   "slug": "synthetic-offer-c-game-1",
+   "type": "game",
+   "display_type": "game",
+   "status": "fulfilled",
+   "drm": {
+    "drm_free": false,
+    "steam": true
+   },
+   "downloads": [],
+   "bundles": [],
+   "pickAndMix": "Synthetic Steam Pick and Mix"
+  },
+  {
+   "_id": "5f00000000000000000d0018",
+   "name": "Synthetic Offer C Game 2",
+   "slug": "synthetic-offer-c-game-2",
+   "type": "game",
+   "display_type": "game",
+   "status": "fulfilled",
+   "drm": {
+    "drm_free": false,
+    "steam": true
+   },
+   "downloads": [],
+   "bundles": [],
+   "pickAndMix": "Synthetic Steam Pick and Mix"
+  },
+  {
+   "_id": "5f00000000000000000d0019",
+   "name": "Synthetic Offers Bundle",
+   "slug": "synthetic-offers-bundle",
+   "type": "bundle",
+   "status": "fulfilled",
+   "bundles": [
+    {
+     "games": [
+      {
+       "_id": "5f00000000000000000d0001",
+       "name": "Synthetic Offers Bundle Comic 1",
+       "slug": "synthetic-offers-bundle-comic-1",
+       "type": "book",
+       "display_type": "book",
+       "status": "fulfilled",
+       "drm": {
+        "drm_free": true,
+        "steam": false
+       },
+       "noKeyDelivery": true,
+       "downloads": [
+        {
+         "_id": "5f00000000000000000d0002",
+         "files": [
+          {
+           "_id": "5f00000000000000000d0003",
+           "format": "epub",
+           "path": "7aa30900b0650b45f528c8dde95c8395.synthetic_offers_bundle_comic_1.epub",
+           "md5": "7aa30900b0650b45f528c8dde95c8395",
+           "size": 1000003
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "_id": "5f00000000000000000d0004",
+       "name": "Synthetic Offers Bundle Comic 2",
+       "slug": "synthetic-offers-bundle-comic-2",
+       "type": "book",
+       "display_type": "book",
+       "status": "fulfilled",
+       "drm": {
+        "drm_free": true,
+        "steam": false
+       },
+       "noKeyDelivery": true,
+       "downloads": [
+        {
+         "_id": "5f00000000000000000d0005",
+         "files": [
+          {
+           "_id": "5f00000000000000000d0006",
+           "format": "epub",
+           "path": "a89b1a41fb5daf0b18f33cd61ccfff35.synthetic_offers_bundle_comic_2.epub",
+           "md5": "a89b1a41fb5daf0b18f33cd61ccfff35",
+           "size": 1000006
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

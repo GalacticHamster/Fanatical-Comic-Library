@@ -51,7 +51,8 @@
     }
    ],
    "zenvaId": "",
-   "bundles": []
+   "bundles": [],
+   "pickAndMix": "Synthetic Ebook Pick and Mix"
   },
   {
    "_id": "5f0000000000000000000018",
@@ -93,7 +94,8 @@
     }
    ],
    "zenvaId": "",
-   "bundles": []
+   "bundles": [],
+   "pickAndMix": "Synthetic Ebook Pick and Mix"
   },
   {
    "_id": "5f000000000000000000001e",
@@ -149,7 +151,8 @@
     }
    ],
    "zenvaId": "",
-   "bundles": []
+   "bundles": [],
+   "pickAndMix": "Synthetic Ebook Pick and Mix"
   }
  ]
 }

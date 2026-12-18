@@ -29,7 +29,8 @@
    "covers": [
     "direct-product",
     "epub-pdf",
-    "multiple-files-same-format"
+    "multiple-files-same-format",
+    "pick-and-mix-offer"
    ]
   },
   {
@@ -37,7 +38,8 @@
    "evidence": "observed-shape",
    "basis": "Steam key products as observed (11 items): empty downloads, no key field before reveal. Values are synthetic.",
    "covers": [
-    "key-product-no-downloads"
+    "key-product-no-downloads",
+    "pick-and-mix-offer"
    ]
   },
   {
@@ -73,6 +75,17 @@
    "covers": [
     "repeated-file-ids-across-purchases",
     "same-title-different-bundle"
+   ]
+  },
+  {
+   "file": "scenario-pick-and-mix-offers.json",
+   "evidence": "synthetic-scenario",
+   "basis": "Observed pick-and-mix structure (directly bought items naming their offer in pickAndMix) arranged into situations not observed: two offers in one checkout, a standalone product, a bundle, a key-only offer and an offer name also bought in another order.",
+   "covers": [
+    "pick-and-mix-two-offers-one-checkout",
+    "standalone-product",
+    "pick-and-mix-key-only-offer",
+    "same-offer-name-other-order"
    ]
   },
   {

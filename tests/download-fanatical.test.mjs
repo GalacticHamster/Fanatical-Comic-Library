@@ -76,7 +76,12 @@ test('records saved by the real importer projection resolve to the same purchase
   const projected = await projectOrderHistory(observed.map(o => ({_id: o._id, status: 'COMPLETE'})), observed);
   const state = {fanaticalAccountId: ACCOUNT, fanaticalLibraryItems: projected.items, fanaticalOrderNavigation: {[ACCOUNT]: Object.fromEntries(observed.map(o => [purchaseRef(o._id), o._id]))}};
   const fromImporter = copy(F.inventory(state)), fromFixture = copy(F.inventory(savedState(observed)));
-  assert.deepEqual(fromImporter.purchases.map(p => [p.purchaseId, p.orderId, p.items.map(i => i.itemId).sort()]), fromFixture.purchases.map(p => [p.purchaseId, p.orderId, p.items.map(i => i.itemId).sort()]));
+  // The importer records Steam keys (key status, no downloadable format): those products are entitlements
+  // redeemed elsewhere and never listed, without reading their order. Everything else resolves alike.
+  const steam = new Set(observed[2].items.map(i => purchaseRef(observed[2]._id) + ':' + i._id));
+  assert.ok(steam.size > 0 && fromFixture.purchases.some(p => steam.has(p.purchaseId)));
+  assert.ok(!fromImporter.purchases.some(p => steam.has(p.purchaseId)), 'key-only products are not listed');
+  assert.deepEqual(fromImporter.purchases.map(p => [p.purchaseId, p.orderId, p.items.map(i => i.itemId).sort()]), fromFixture.purchases.filter(p => !steam.has(p.purchaseId)).map(p => [p.purchaseId, p.orderId, p.items.map(i => i.itemId).sort()]));
   const {records} = await discover(observed, {state});
   assert.equal(records.flatMap(r => r.result.record.files).length, 15, '7 comic-bundle files and 8 ebook files');
 });
