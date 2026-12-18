@@ -29,6 +29,7 @@ Every difference a person can see, with its reason (each source difference is al
 | Account not identified: confirm the account | Fanatical did not confirm the account or its email is not verified: check the connection | Fanatical identifies the account from the session; unverified email is the provider's download gate |
 | Guarded preview wording (validation builds only) | You can review download plans. This version does not request Fanatical download links yet | Shown only when link requests are switched off (`LINK_REQUESTS`) |
 | Presets include Python backup tool compatible | Not offered | It reproduces a Humble-specific tool |
+| One row per purchase | Directly bought pick-and-mix products of one order and offer are one expandable row named after the offer; each title is still selected, planned, filed and recorded under its own purchase | Fanatical sells pick-and-mix offers as separately listed products |
 | Omit the Humble bundle prefix | Hidden | Fanatical names have no Humble prefix |
 | Content types: Books, Comics, Audiobooks, Games, Software, Videos | Also Audio, with its own format group (it wraps to its own row, as HB's groups do when they do not fit) | Fanatical sells music and sound effects |
 | — | File labels: Archive of all editions; archives listed but not selected by default | Fanatical's "All" archives (decision D2) |
@@ -196,7 +197,21 @@ fixture, apart from admission (refunded or removed products are not accessible).
 ## Fanatical adapter
 
 - **Inventory:** purchases of the active saved account from `fanaticalLibraryItems` purchase origins,
-  with the order ID from `fanaticalOrderNavigation`. Only provider object IDs are accepted.
+  with the order ID from `fanaticalOrderNavigation`. Only provider object IDs are accepted. A product the
+  scan recorded as a key (a key status) with no downloadable format is counted as an entitlement
+  redeemed elsewhere (`otherEntitlements`), not an item, as HB counts key entitlements apart from its
+  items; a purchase left without items is not listed. This needs no order read. A key product that lists
+  downloads (extras) stays an item, and products the scan has no key evidence for stay listed until a
+  read decides.
+- **Listing after a read (presentation only):** a product the read found without any download is left
+  out of the list, and a purchase left without products is not listed. Directly bought products that
+  Fanatical's order detail lists under a pick-and-mix offer (`pickAndMix`, the offer's name) are shown
+  together under that offer when they belong to the same order: the group key is the order reference and
+  the offer name, so two offers bought in one checkout stay apart and the same offer bought in another
+  order is another group. Two purchases of the same offer in one checkout cannot be told apart and are
+  shown as one group. Grouping changes only the list: each product keeps its purchase identity, file
+  keys, folder, history, backup results and identical-purchase comparison, and the saved library and
+  Galactic Library sharing are unchanged. Products are grouped once their order has been read.
 - **Page functions:** `readOrderInPage` and `requestLinkInPage` run in Fanatical's page (MAIN world). The
   session token stays there. They return allowlisted fields, the result of a bounded request (20 s),
   and `SHA-256("fanatical-account:" + provider user ID)` as the account digest. A key is tested for
@@ -267,9 +282,9 @@ categories and plan stamps (`download-core.js`, `download-background.js`), and p
   verified copy. When identical purchases are planned, such content counts as present for the
   purchase that recorded downloading it (see the next point).
 - **Identical bundles.** Repeat purchases with complete, checksum-backed matching inventories are
-  planned once by default, as in HB. FAN's inventory reports `otherEntitlements: 0` for every purchase:
-  each saved product is an item, and key products are counted in the order's record
-  (`redeemElsewhere`), which keeps a bundle with a key product out of the comparison. Identical content
+  planned once by default, as in HB. A bundle with a key product is kept out of the comparison: a
+  key-only product is counted in `otherEntitlements`, and any key product in the order's record
+  (`redeemElsewhere`). Identical content
   in different bundles is never compared: each bundle keeps its own copy. Of identical purchases the
   plan keeps the one whose files are already present (recorded downloads or copies verified in the
   checked folder), so Fanatical's re-uploads and repairs of that copy are planned there and never
