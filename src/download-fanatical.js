@@ -185,6 +185,18 @@
     for (const ch of name) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; }
     return 'offer-' + a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
   }
+  // Saved orders whose directly bought products have no recorded pick-and-mix offer: saved before offers
+  // were recorded. The next Import new purchases reads them again (service-worker.js, the same rule);
+  // until then their products are listed as purchases of their own.
+  function offersPending(state) {
+    const refs = new Set();
+    for (const item of Array.isArray(state?.fanaticalLibraryItems) ? state.fanaticalLibraryItems : []) {
+      if (item?.source !== 'fanatical' || !oidOrNull(item.sourceItemId)) continue;
+      for (const o of Array.isArray(item.purchaseOrigins) ? item.purchaseOrigins : [])
+        if (o?.bundle?.sourceItemId === item.sourceItemId && typeof o.pickAndMix !== 'string' && DIGEST.test(o.purchaseRef ?? '')) refs.add(o.purchaseRef);
+    }
+    return refs.size;
+  }
   const formatsOf = v => Array.isArray(v) && v.some(f => typeof f === 'string' && f.trim());
   const keyOnly = item => (item.purchaseOrigins ?? []).some(o => typeof o?.keyStatus === 'string') && !formatsOf(item.formats) && !(item.purchaseOrigins ?? []).some(o => formatsOf(o?.formats));
   function inventory(state) {
@@ -513,6 +525,6 @@
     };
   }
 
-  global.FanaticalDownloads = Object.freeze({ PROVIDER, ROOT, ORIGIN, MANAGER_PAGE, READY, STAGES, STATE_KEYS, ACCOUNTS_KEY, LIMITS, LINK_REQUESTS, archiveMediaFormat, contentTypeOf, observedPurchase, presentedPurchase, observedTypesOfFiles, observedTypesOfRecord, readOrderInPage, requestLinkInPage,
+  global.FanaticalDownloads = Object.freeze({ PROVIDER, ROOT, ORIGIN, MANAGER_PAGE, READY, STAGES, STATE_KEYS, ACCOUNTS_KEY, LIMITS, LINK_REQUESTS, archiveMediaFormat, contentTypeOf, observedPurchase, presentedPurchase, offersPending, observedTypesOfFiles, observedTypesOfRecord, readOrderInPage, requestLinkInPage,
     validOrderReply, inventory, sameScope, listingOrder, associate, storedAssociation, orderReference, orderAgreement, admit, registrationOf, createRemote, createReader, allowUrl, linkPath, backgroundProvider });
 })(globalThis);

@@ -343,6 +343,16 @@
           "reason": "Fanatical: a pick-and-mix offer is one purchase, so a product downloaded before its offer was known counts for the offer's purchase (its file record names the current purchase).",
           "from": "      if (kind === 'completed') return db.tx(['history'], 'readonly', async t =>\n        [...new Set((await t.query('history', { prefix: [accountId] })).map(r => r.purchaseId))]);",
           "to": "      // A file's current purchase: a product downloaded before its pick-and-mix offer was known now\n      // belongs to the offer's purchase.\n      if (kind === 'completed') return db.tx(['history', 'files'], 'readonly', async t => {\n        const current = new Map((await t.query('files', { prefix: [accountId] })).map(f => [f.fileKey, f.purchaseId]));\n        return [...new Set((await t.query('history', { prefix: [accountId] })).map(r => current.get(r.fileKey) ?? r.purchaseId))];\n      });"
+        },
+        {
+          "reason": "Fanatical: the manager reports how many saved orders a library import still has to read for their pick-and-mix offers, for its one-time update notice (download-fanatical.js offersPending).",
+          "from": "    async inventory({ db }) {\n      const inv = H.inventory(await state());",
+          "to": "    async inventory({ db }) {\n      const saved = await state(), inv = H.inventory(saved);"
+        },
+        {
+          "reason": "Fanatical: the manager reports how many saved orders a library import still has to read for their pick-and-mix offers, for its one-time update notice (download-fanatical.js offersPending).",
+          "from": "      return { bound: Boolean(inv.scope), accountId: inv.accountId, accountLabel: label,",
+          "to": "      // libraryUpdate: saved orders a library import still has to read for their pick-and-mix offers.\n      return { bound: Boolean(inv.scope), accountId: inv.accountId, accountLabel: label, libraryUpdate: { orders: inv.accountId ? H.offersPending(saved) : 0 }, ordersUrl: H.ORIGIN + '/en/orders',"
         }
       ]
     },
@@ -505,6 +515,21 @@
           "reason": "Fanatical wording.",
           "from": "Open Fanatical Library in a new tab",
           "to": "Open Fanatical in a new tab"
+        },
+        {
+          "reason": "Fanatical: a library saved before pick-and-mix offers were recorded shows a notice until the one-time library import has read those orders, with an action that opens Fanatical's Orders page (the importer's Import new purchases).",
+          "from": "    inventory = next;\n",
+          "to": "    inventory = next;\n    libraryUpdate();\n"
+        },
+        {
+          "reason": "Fanatical: a library saved before pick-and-mix offers were recorded shows a notice until the one-time library import has read those orders, with an action that opens Fanatical's Orders page (the importer's Import new purchases).",
+          "from": "  async function openFanatical() {",
+          "to": "  // A library saved before pick-and-mix offers were recorded lists their titles as purchases of their own\n  // until one library import reads those orders (it needs no new mechanism: Import new purchases does it).\n  function libraryUpdate() {\n    const orders = inventory?.bound ? inventory.libraryUpdate?.orders ?? 0 : 0;\n    $('dl-library-update').hidden = !orders;\n    if (!orders) return;\n    text('dl-library-update-text', 'Fanatical Library saved ' + plural(orders, 'order') + ' before it recorded which Pick & Mix bundle each title was chosen in, so those titles are listed here as separate purchases. ' +\n      'Open Fanatical’s Orders page and select Import new purchases: it reads those orders once, then each Pick & Mix bundle is listed as one purchase with its titles. Nothing is downloaded, and your saved library, download history and backup results are kept. ' +\n      (orders > 50 ? 'Each import updates up to 50 orders; import again until this notice disappears.' : 'This notice disappears once the update is done; if an import is interrupted, run it again.'));\n  }\n  async function openFanatical() {"
+        },
+        {
+          "reason": "Fanatical: a library saved before pick-and-mix offers were recorded shows a notice until the one-time library import has read those orders, with an action that opens Fanatical's Orders page (the importer's Import new purchases).",
+          "from": "  click('dl-open-fanatical', openFanatical);",
+          "to": "  click('dl-open-fanatical', openFanatical);\n  click('dl-library-update-open', () => chrome.tabs.create({ url: inventory?.ordersUrl ?? 'https://www.fanatical.com/en/orders' }));"
         }
       ]
     },
@@ -583,6 +608,11 @@
           "reason": "Fanatical publishes an MD5 checksum for each file.",
           "from": "Choose Full to verify file contents against Fanatical’s available checksums.",
           "to": "Choose Full to verify file contents against Fanatical’s MD5 checksums."
+        },
+        {
+          "reason": "Fanatical: a library saved before pick-and-mix offers were recorded shows a notice until the one-time library import has read those orders, with an action that opens Fanatical's Orders page (the importer's Import new purchases).",
+          "from": "    <p id=\"dl-migration\" role=\"status\" hidden></p>\n  </div>",
+          "to": "    <p id=\"dl-migration\" role=\"status\" hidden></p>\n    <div id=\"dl-library-update\" class=\"dl-warning\" role=\"region\" aria-labelledby=\"dl-library-update-heading\" hidden>\n      <h2 id=\"dl-library-update-heading\">Update your library to group Pick &amp; Mix bundles</h2>\n      <p id=\"dl-library-update-text\"></p>\n      <button id=\"dl-library-update-open\" type=\"button\">Open Fanatical Orders</button>\n    </div>\n  </div>"
         }
       ]
     },

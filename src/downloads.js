@@ -233,6 +233,7 @@
     lastInventoryRead = Date.now();
     const changed = inventory?.accountId !== next.accountId;
     inventory = next;
+    libraryUpdate();
     text('dl-account', next.bound ? 'Saved account · ' + (next.accountLabel || 'Fanatical Library') : 'No scanned Fanatical account');
     if (changed) {
       generation++;
@@ -449,6 +450,16 @@
     resolveStart = action?.[1];
     $('dl-resolve-start').hidden = !action;
     if (action) text('dl-resolve-start', action[0]);
+  }
+  // A library saved before pick-and-mix offers were recorded lists their titles as purchases of their own
+  // until one library import reads those orders (it needs no new mechanism: Import new purchases does it).
+  function libraryUpdate() {
+    const orders = inventory?.bound ? inventory.libraryUpdate?.orders ?? 0 : 0;
+    $('dl-library-update').hidden = !orders;
+    if (!orders) return;
+    text('dl-library-update-text', 'Fanatical Library saved ' + plural(orders, 'order') + ' before it recorded which Pick & Mix bundle each title was chosen in, so those titles are listed here as separate purchases. ' +
+      'Open Fanatical’s Orders page and select Import new purchases: it reads those orders once, then each Pick & Mix bundle is listed as one purchase with its titles. Nothing is downloaded, and your saved library, download history and backup results are kept. ' +
+      (orders > 50 ? 'Each import updates up to 50 orders; import again until this notice disappears.' : 'This notice disappears once the update is done; if an import is interrupted, run it again.'));
   }
   async function openFanatical() {
     if (!await request('focus-fanatical-tab')) await chrome.tabs.create({ url: 'https://www.fanatical.com/en/orders' });
@@ -994,6 +1005,7 @@
     finally { deleting = false; button.disabled = false; }
   });
   click('dl-open-fanatical', openFanatical);
+  click('dl-library-update-open', () => chrome.tabs.create({ url: inventory?.ordersUrl ?? 'https://www.fanatical.com/en/orders' }));
   click('dl-resolve-start', async () => {
     try { await resolveStart?.(); }
     catch (e) { startIssue = e.message; planAction(); }

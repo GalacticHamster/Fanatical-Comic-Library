@@ -492,11 +492,12 @@
         discovery: accountId ? await discovery.status(accountId) : null, syncBusy: await syncBusy() };
     },
     async inventory({ db }) {
-      const inv = H.inventory(await state());
+      const saved = await state(), inv = H.inventory(saved);
       const records = await db.tx(['purchases'], 'readonly', async t => new Map(inv.accountId ?
         (await t.query('purchases', { prefix: [inv.accountId] })).map(r => [r.purchaseId, r]) : []));
       const label = (await area.get({ fanaticalProfileLabel: '' })).fanaticalProfileLabel;
-      return { bound: Boolean(inv.scope), accountId: inv.accountId, accountLabel: label, purchases: inv.purchases.map(native => { const r = records.get(native.purchaseId), p = H.presentedPurchase(H.observedPurchase(native, H.observedTypesOfRecord(r)), r); return { purchaseId: p.purchaseId, title: p.title, purchasedAt: p.purchasedAt, folderDate: p.folderDate, dateSource: p.dateSource, firstSeenAt: p.firstSeenAt, items: p.items,
+      // libraryUpdate: saved orders a library import still has to read for their pick-and-mix offers.
+      return { bound: Boolean(inv.scope), accountId: inv.accountId, accountLabel: label, libraryUpdate: { orders: inv.accountId ? H.offersPending(saved) : 0 }, ordersUrl: H.ORIGIN + '/en/orders', purchases: inv.purchases.map(native => { const r = records.get(native.purchaseId), p = H.presentedPurchase(H.observedPurchase(native, H.observedTypesOfRecord(r)), r); return { purchaseId: p.purchaseId, title: p.title, purchasedAt: p.purchasedAt, folderDate: p.folderDate, dateSource: p.dateSource, firstSeenAt: p.firstSeenAt, items: p.items,
         contentTypes: [...new Set(p.items.map(i => i.contentType))], detailsLoadedAt: r?.observedAt ?? null, detailsStatus: r?.status ?? null, verifiedFiles: r?.items?.reduce((count, item) => count + (item.files ?? item.keptFiles ?? 0), 0) ?? 0 }; }).filter(p => p.items.length) };
     },
     async 'purchase-activity'({ db }, { kind, expectedAccount }) {
