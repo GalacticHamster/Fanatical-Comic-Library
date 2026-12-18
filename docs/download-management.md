@@ -392,9 +392,14 @@ prompt, real transfers in Chrome and Firefox, pause and resume, cancel in the br
 restarts while paused and while transferring, duplicate prevention, Full verification against
 Fanatical's MD5s, a damaged copy and its incremental repair, account isolation and a missing tab.
 
-Not yet verified: Firefox container isolation in a real browser (covered by unit tests only), the
-folder dialogs themselves (automation answers them, see above), and interaction parity by running the
-same clicks against HB (HB's own backup runs stand in).
+- `node tests/download-container-runtime.mjs`: Firefox containers in the installed manager: tabs in the
+  default container and in a container register separately with their own container; the linked
+  account's tab does the work; with only another account's container tab open, nothing is requested.
+
+Not verified: the browsers' native folder dialogs. Automation answers the folder choice (Chrome's file
+chooser interception, Firefox's file input); in a visible window, Chrome's directory picker and Firefox's
+folder dialog opened but could not be driven reliably through Windows UI automation. Interaction parity
+by running the same clicks against HB is covered by HB's own backup runs.
 
 ## Boundaries for later changes
 
