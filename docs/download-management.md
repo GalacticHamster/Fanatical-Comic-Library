@@ -237,7 +237,9 @@ Recorded by the guarded live hosts without keeping any link (host, parameter nam
 - Response: no redirect; served through Cloudflare; `Content-Disposition: attachment` with the
   provider file name; byte ranges supported (`206`, `Accept-Ranges: bytes`); `Cache-Control:
   max-age=604800`. A link can be reused within its hour (the manager does not rely on it; a resumed
-  transfer continues the browser's own download, and a retry requests a new link).
+  transfer continues the browser's own download, and a retry requests a new link). An expired link
+  answers `403` with an XML error and no file; the browser reports `SERVER_FORBIDDEN`, which the
+  engine treats as a reason to request a new link (bounded), never to resume.
 - Browser file names: Chrome and Firefox both saved each file under the planned name and folder; the
   provider's own name (for example `VPA_Bite_Digital.pdf`) is kept as Fanatical lists it.
 
