@@ -8,12 +8,12 @@ import assert from 'node:assert/strict';
 import {spawn, execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {createHash} from 'node:crypto';
-import {access, mkdtemp, mkdir, writeFile, rm} from 'node:fs/promises';
+import {access, mkdtemp, mkdir, writeFile, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, dirname} from 'node:path';
 import {setTimeout as pause} from 'node:timers/promises';
 import {chromePipe, firefoxMarionette, freePort} from '../native-protocol.mjs';
-import {createRelease, runtimeZip} from '../../scripts/release.mjs';
+import {createRelease, runtimeZip, readRuntimeZip} from '../../scripts/release.mjs';
 
 // ---------------------------------------------------------------- synthetic orders
 export const bytes = (label, size) => { const seed = [...label].reduce((a, c) => a + c.charCodeAt(0), 0), b = Buffer.alloc(size); for (let i = 0; i < size; i++) b[i] = (i * 31 + seed) & 255; return b; };
@@ -52,6 +52,14 @@ export async function syntheticFanatical(orders, {slowSize = 640 * 1024, users =
       res.end(`<!doctype html><html><body><main>Synthetic Fanatical orders</main><script>localStorage.setItem("bsauth",${JSON.stringify(JSON.stringify({token: tokens[site.user], authenticated: true, userId: users[site.user], email_confirmed: true}))});</script></body></html>`);
       return;
     }
+    // The order list, as observed: summaries with names only, newest first.
+    if (url.pathname === '/api/user/orders' || url.pathname === '/api/user/orders/') {
+      seen.lists = (seen.lists ?? 0) + 1;
+      if (!owner) { res.writeHead(401, {'Content-Type': 'application/json'}); res.end('{}'); return; }
+      const rows = [...site.orders].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).map(o => ({_id: o._id, status: o.status, date: o.date, isGiftSender: false, hideForGiftRecipient: false,
+        items: o.items.map(i => ({name: i.name, bundles: (i.bundles ?? []).map(b => ({games: b.games.map(g => ({name: g.name}))}))}))}));
+      res.writeHead(200, {'Content-Type': 'application/json', 'x-total-count': String(rows.length)}); res.end(JSON.stringify(rows)); return;
+    }
     let m = /^\/api\/user\/orders\/([0-9a-f]{24})$/u.exec(url.pathname);
     if (m) { seen.orders++; const o = site.orders.find(x => x._id === m[1]); res.writeHead(owner && o ? 200 : req.headers.authorization ? 404 : 401, {'Content-Type': 'application/json'}); res.end(JSON.stringify(owner && o ? detail(o) : {})); return; }
     m = /^\/api\/user\/download\/([0-9a-f]{24})\/([0-9a-f]{24})$/u.exec(url.pathname);
@@ -85,8 +93,9 @@ export async function syntheticFanatical(orders, {slowSize = 640 * 1024, users =
 // dialogs are accepted, as a person would after reading them.
 export const HELPER = `const fan = {dl: (op, data = {}) => chrome.runtime.sendMessage({type: 'FAN_DL', op, ...data}), get: keys => chrome.storage.local.get(keys), set: value => chrome.storage.local.set(value),
   has: () => chrome.permissions.contains({permissions: ['downloads']}), remove: () => chrome.permissions.remove({permissions: ['downloads']})}; window.confirm = () => true;`;
-export async function testPackage({firefox, origin}) {
-  const files = new Map((await createRelease(undefined, undefined, firefox ? 'firefox' : 'chrome')).files);
+// archive: build the test package from an exact release archive (an earlier candidate) instead of the source.
+export async function testPackage({firefox, origin, archive = null}) {
+  const files = archive ? new Map(readRuntimeZip(await readFile(archive))) : new Map((await createRelease(undefined, undefined, firefox ? 'firefox' : 'chrome')).files);
   const replaceOnce = (path, from, to) => { const s = files.get(path).toString(); assert.equal(s.split(from).length, 2, `${path}: test rewrite must apply once`); files.set(path, Buffer.from(s.replace(from, to))); };
   replaceOnce('src/download-fanatical.js', "ORIGIN = 'https://www.fanatical.com'", `ORIGIN = '${origin}'`);
   replaceOnce('src/download-fanatical.js', "const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze(['fan-dl-lon.lon1.cdn.digitaloceanspaces.com']) });", 'const LINK_REQUESTS = Object.freeze({ enabled: true, hosts: Object.freeze([]) });');
@@ -217,8 +226,7 @@ export async function launch({firefox, files, prefix = 'fan-download-runtime-'})
       const r = await driver.send('WebDriver:ExecuteAsyncScript', {script: 'const done=arguments[arguments.length-1];const {AddonManager}=ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");AddonManager.getAddonByID(arguments[0]).then(a=>a.reload()).then(()=>done(true),e=>done(String(e)));', args: [extensionId], newSandbox: true});
       assert.equal(value(r), true);
       await driver.send('Marionette:SetContext', {value: 'content'});
-      const remaining = new Set(value(await driver.send('WebDriver:GetWindowHandles')));
-      for (const key of Object.keys(tabs)) if (!remaining.has(tabs[key])) delete tabs[key];
+      await settleFirefoxTabs();
       return;
     }
     const workers = async () => (await driver.send('Target.getTargets')).targetInfos.filter(t => t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${extensionId}`));
@@ -227,6 +235,36 @@ export async function launch({firefox, files, prefix = 'fan-download-runtime-'})
     await driver.send('ServiceWorker.enable', {}, tabs.manager.session); await driver.send('ServiceWorker.stopAllWorkers', {}, tabs.manager.session);
     // The open manager page wakes a new worker within seconds: stopped means the old one is gone.
     await b.until('the worker stops', async () => !(await workers()).some(t => before.includes(t.targetId)), 100);
+  };
+  // After an add-on reload or update: its own pages are gone or stale; keep only live web tabs and leave
+  // the session on one of them.
+  async function settleFirefoxTabs() {
+    await pause(500);
+    let alive = null;
+    for (const handle of value(await driver.send('WebDriver:GetWindowHandles'))) {
+      try { await driver.send('WebDriver:SwitchToWindow', {handle, focus: false}); const url = value(await driver.send('WebDriver:GetCurrentURL'));
+        if (/^moz-extension:/u.test(url)) { await driver.send('WebDriver:CloseWindow'); continue; } alive ??= handle; } catch { continue; }
+    }
+    const remaining = new Set(value(await driver.send('WebDriver:GetWindowHandles')));
+    for (const key of Object.keys(tabs)) if (!remaining.has(tabs[key])) delete tabs[key];
+    if (!alive) alive = value(await driver.send('WebDriver:NewWindow', {type: 'tab'})).handle;
+    await driver.send('WebDriver:SwitchToWindow', {handle: alive, focus: false});
+  }
+  // Installs other files over the extension in place, as an update does: the same identity and storage.
+  // The extension's own pages close; the caller reopens them.
+  b.upgrade = async next => {
+    if (firefox) {
+      const archive = join(temporary, 'extension-upgrade-' + Date.now() + '.zip'); await writeFile(archive, runtimeZip(next));
+      await driver.send('WebDriver:SwitchToWindow', {handle: value(await driver.send('WebDriver:NewWindow', {type: 'tab'})).handle});
+      assert.equal(value(await driver.send('Addon:Install', {path: archive, temporary: true})), extensionId, 'the update keeps the add-on identity');
+      await settleFirefoxTabs();
+      return;
+    }
+    for (const [path, data] of next) { const target = join(stage, path); await mkdir(dirname(target), {recursive: true}); await writeFile(target, data); }
+    assert.equal((await driver.send('Extensions.loadUnpacked', {path: stage})).id, extensionId, 'the update keeps the extension identity');
+    await pause(500);
+    const live = new Set((await driver.send('Target.getTargets')).targetInfos.map(t => t.targetId));
+    for (const key of Object.keys(tabs)) if (!live.has(tabs[key].targetId)) delete tabs[key];
   };
   b.screenshot = async key => {
     if (firefox) { await driver.send('WebDriver:SwitchToWindow', {handle: tabs[key]}); return Buffer.from(value(await driver.send('WebDriver:TakeScreenshot', {full: true})), 'base64'); }

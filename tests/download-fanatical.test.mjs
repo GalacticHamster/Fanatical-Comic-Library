@@ -81,7 +81,11 @@ test('records saved by the real importer projection resolve to the same purchase
   const steam = new Set(observed[2].items.map(i => purchaseRef(observed[2]._id) + ':' + i._id));
   assert.ok(steam.size > 0 && fromFixture.purchases.some(p => steam.has(p.purchaseId)));
   assert.ok(!fromImporter.purchases.some(p => steam.has(p.purchaseId)), 'key-only products are not listed');
-  assert.deepEqual(fromImporter.purchases.map(p => [p.purchaseId, p.orderId, p.items.map(i => i.itemId).sort()]), fromFixture.purchases.filter(p => !steam.has(p.purchaseId)).map(p => [p.purchaseId, p.orderId, p.items.map(i => i.itemId).sort()]));
+  // The directly bought ebooks were chosen in one pick-and-mix offer: one purchase, as a bundle is.
+  const items = r => r.purchases.flatMap(p => p.items.map(i => [p.orderId, i.itemId])).sort((x, y) => (x[0] + x[1]).localeCompare(y[0] + y[1]));
+  assert.deepEqual(items(fromImporter), items({purchases: fromFixture.purchases.filter(p => !steam.has(p.purchaseId))}), 'the same products, in the same orders');
+  const offer = fromImporter.purchases.find(p => p.offer);
+  assert.equal(offer.title, 'Synthetic Ebook Pick and Mix'); assert.equal(offer.items.length, observed[1].items.length);
   const {records} = await discover(observed, {state});
   assert.equal(records.flatMap(r => r.result.record.files).length, 15, '7 comic-bundle files and 8 ebook files');
 });
