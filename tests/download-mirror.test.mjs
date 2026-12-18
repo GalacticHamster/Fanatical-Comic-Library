@@ -10,7 +10,7 @@ const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'ut
 
 test('every copied module and test matches HB v1.2.1 apart from its listed differences', () => {
   assert.equal(manifest.reference.tag, 'v1.2.1');
-  assert.equal(manifest.reference.commit, 'd042a8849df818b552a93775b291b77b75cfa5cd');
+  assert.equal(manifest.reference.commit, '2d95b21336bcb2e94882abc7a81a8d27cb107458');
   for (const entry of manifest.files) checkCopy(entry, read(entry.path));
   const modules = manifest.files.filter(f => f.path.startsWith('src/')).map(f => f.path).sort();
   assert.deepEqual(modules, ['src/download-background.js', 'src/download-backup-access.js', 'src/download-backup.js', 'src/download-core.js', 'src/download-discovery.js', 'src/download-hash.js',

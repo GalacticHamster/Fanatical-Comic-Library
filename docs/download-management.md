@@ -1,14 +1,14 @@
-# Download management (in development)
+# Download management
 
-Fanatical Library has an optional Download Manager for DRM-free files in saved purchases: HB 1.2.0's
-manager page and background, with the differences listed below. It is off by default. Download links
-are requested one file at a time and accepted only on the link host observed in Phase 6 live
-validation (see "Observed Fanatical link behavior"). This document records the architecture, every
-difference from HB and the rules later phases must follow.
+Fanatical Library has an optional Download Manager (beta) for DRM-free files in saved purchases: HB
+1.2.1's manager page and background, with the differences listed below. It is off by default. Download
+links are requested one file at a time and accepted only on the link host observed in live validation
+(see "Observed Fanatical link behavior"). This document records the architecture, every
+difference from HB and the rules later changes must follow.
 
 ## Reference implementation and parity
 
-Humble Library (HB) 1.2.0 (`55858d4`) is the reference for behavior, safety properties, visual design
+Humble Library (HB) 1.2.1 is the reference for behavior, safety properties, visual design
 and interaction. FAN's manager must look and behave identically: the same pages, layout, controls,
 terminology, states and flows, using the GL-mirrored theme files that both extensions already share.
 
@@ -19,7 +19,7 @@ equivalent synthetic data, in light and dark themes, at wide and narrow widths, 
 Every difference a person can see, with its reason (each source difference is also listed in
 `scripts/download-mirror.json`):
 
-| HB 1.2.0 | FAN | Reason |
+| HB | FAN | Reason |
 |---|---|---|
 | Humble wording: Humble, Humble Library, Humble’s listing | Fanatical, Fanatical Library, Fanatical’s listing | Provider |
 | Open Humble Library; Check Humble connection | Open Fanatical (its Orders page); Check Fanatical connection | Provider page |
@@ -224,7 +224,7 @@ fixture, apart from admission (refunded or removed products are not accessible).
   new Fanatical link host fails safely and shows as a compatibility problem. Only
   `/api/user/download/{orderId}/{fileId}` is ever built.
 
-### Observed Fanatical link behavior (Phase 6, 2026-12-17)
+### Observed Fanatical link behavior (2026-12-17)
 
 Recorded by the guarded live hosts without keeping any link (host, parameter names and shapes only):
 
@@ -245,7 +245,7 @@ Recorded by the guarded live hosts without keeping any link (host, parameter nam
 
 ## Backups, incremental plans and portable history
 
-The Backup view and every rule behind it are HB 1.2.0's, unchanged: folder selection and inspection
+The Backup view and every rule behind it are HB's, unchanged: folder selection and inspection
 (`download-backup-access.js`), matching, coverage and recognized folders (`download-backup.js`),
 checksums in workers (`download-hash.js`, `download-verify-worker.js`), evidence, incremental
 categories and plan stamps (`download-core.js`, `download-background.js`), and portable history
@@ -263,12 +263,17 @@ categories and plan stamps (`download-core.js`, `download-background.js`), and p
 - **Repeat purchases.** Each purchase keeps its own order's date. Dated layouts (`compact-dated`)
   name repeat purchases' folders apart, and each local folder then belongs to its own purchase. With
   the default undated layout both purchases expect one folder, and HB's rules apply: a copy there is
-  ambiguous, and once its checksum is confirmed it is shared content that belongs to neither.
+  ambiguous, and once its checksum is confirmed it is shared content that belongs to neither as a
+  verified copy. When identical purchases are planned, such content counts as present for the
+  purchase that recorded downloading it (see the next point).
 - **Identical bundles.** Repeat purchases with complete, checksum-backed matching inventories are
   planned once by default, as in HB. FAN's inventory reports `otherEntitlements: 0` for every purchase:
   each saved product is an item, and key products are counted in the order's record
   (`redeemElsewhere`), which keeps a bundle with a key product out of the comparison. Identical content
-  in different bundles is never compared: each bundle keeps its own copy.
+  in different bundles is never compared: each bundle keeps its own copy. Of identical purchases the
+  plan keeps the one whose files are already present (recorded downloads or copies verified in the
+  checked folder), so Fanatical's re-uploads and repairs of that copy are planned there and never
+  skipped in favor of a repeat purchase that was never downloaded.
 - **Archives and audio.** Archives of all editions are not wanted by default and never stand for the
   files inside them. Audio ZIPs named after one media format take that format; each is matched by its
   own name.
@@ -307,50 +312,38 @@ of reading its bytes. History import reads three records per history record (150
 same change would shorten import in both extensions. Neither was changed here: both are HB's code
 and behave as in HB.
 
-### Defects found in live validation and corrected in FAN (HB follow-ups)
+### Corrections from live validation
+
+Found with real purchases and corrected; the shared-code corrections are HB 1.2.1's and mirrored:
 
 - **A repaired copy beside a damaged one.** A repair is saved beside the damaged copy (the browser
   numbers it, for example `name (1).pdf`; nothing is overwritten) and history records that name. A
-  Full check read only the first copy at the expected place, the damaged one, and kept reporting the
-  file as different. A Full check now reads every copy at the expected place (up to five,
-  `toHash`), and a verified copy decides. HB 1.2.0 has the same code; it needs the same change.
+  Full check now reads every copy at the expected place (up to five, `toHash`), and a verified copy
+  decides; it previously read only the damaged one.
 - **Permission missing when the background starts.** If the downloads permission is gone when the
   background starts (removed while it was not running, so no removal event arrived), unfinished work
   is held as on removal ("Held group. Download permission was removed.") instead of showing as in
-  progress with nothing observing it. Transfers the browser finished meanwhile are recorded once the
-  permission returns. HB's startup has the same gap.
+  progress. Transfers the browser finished meanwhile are recorded once the permission returns.
+  Removing the permission holds only groups with unfinished files.
+- **Identical repeat purchases** keep the downloaded purchase (above), so its updates and repairs are
+  never hidden; in an undated shared folder an Update no longer plans the repeat purchase again.
 - **A Fanatical tab signed in to another account** sent the link request and the reply was refused
   afterwards; the page now refuses before sending (FAN-only code).
 
-### Outstanding acceptance checklist
+### Known limitations
 
-- Repeat purchase in an undated shared folder: correct in HB and FAN before FAN's public release (below).
-- Firefox file snapshot during a Full check (below): investigate separately.
-- HB follow-ups for the two corrected shared-code defects above.
 - Other Fanatical link hosts: only the London host was observed (one account, one region). Another host
-  fails safely as `incompatible`; observe and add it if a compatibility report shows one.
+  fails safely as `incompatible`; it is added only from observation.
 
 ### Recorded behaviors inherited from HB (no FAN difference)
 
-- **Repeat purchase in an undated shared folder.** Both purchases expect one folder, so the
-  downloaded purchase's copies there are confirmed only as content shared with the repeat purchase, and
-  need review (`uncertain`). The repeat purchase was never downloaded, so it has no claim on shared
-  content: an Update plans its files as new. When the downloaded purchase also has a planned change, the
-  repeat purchase is kept and the downloaded one skipped as its identical copy, which hides that change.
-  The same data shape gives the same result with HB's own background (reproduced in a scratch harness
-  against HB 1.2.0, read-only). Nothing is overwritten: the files arrive as new copies. Changing this
-  would mean changing HB's planning rules in both extensions.
-  **Outstanding release requirement (accepted 2026-12-16):** this must be corrected in both HB and FAN
-  before FAN's public release, as a separate coordinated maintenance task. Duplicate-purchase
-  optimization must never suppress a necessary provider update.
-- **Finished groups are counted as held when the permission is removed.** Removing the downloads
-  permission holds every group still marked active, including groups whose files all finished
-  ("7 groups held" with one unfinished file in the live run). Releasing a finished group changes
-  nothing. Inherited from HB's removal path, unchanged.
-- **A file growing while Firefox reads it.** Firefox keeps the size a file had when it was chosen and
-  reads only those bytes, so an append during a Full check is not seen: the checksum describes the
-  file as chosen, never a mix of old and new contents. Chrome refuses the read and reports the file as
-  changed. HB's own runs used in-page files in Firefox and could not observe this.
+- **Firefox reads a file's current bytes.** Firefox keeps the size and modification time a file had
+  when the folder was chosen, but reads its current bytes up to that size: an append is not seen, a
+  shorter file gives a short read (reported as changed while being read), and a same-size change made
+  after the folder was chosen is read as it is now and recorded with the chosen size and time. No
+  browser interface reports that change. Firefox never reuses earlier checksums (it keeps no folder
+  handle), and a later check sees the new size or time. Chrome refuses to read a file that changed
+  after it was chosen and reports it as changed.
 
 ## Testing
 
@@ -365,7 +358,7 @@ and behave as in HB.
   the permission from install, as in HB's runs), pause and resume, a worker restart mid-transfer, History,
   another account and the reset, permission removal and regrant (Firefox), clearing data, the importer
   panel's button and refused senders. It makes no request to Fanatical.
-- `node tests/download-parity-screens.mjs --reference ../HB`: HB 1.2.0 and FAN in one disposable Chrome
+- `node tests/download-parity-screens.mjs --reference ../HB`: HB and FAN in one disposable Chrome
   profile with the same synthetic purchases, files, history and appearance; screenshots of Select content,
   plan review, Preferences, Activity, History and Backup in light and dark at 1200 and 420 px, and a
   side-by-side image of each.
@@ -391,20 +384,19 @@ and behave as in HB.
 
 - `tests/download-fanatical-types.test.mjs`: comics typed from the read order (folders and filters),
   with a negative control.
-- `tests/download-fanatical-backup-copies.test.mjs`: a Full check reads every copy at the expected
-  place, with a negative control.
+- `tests/download-backup-copies.test.mjs` (mirrored from HB): a Full check reads every copy at the
+  expected place, with a negative control.
 
-Live validation (Phase 6, real purchases, guarded dedicated profiles): Chrome's real optional-permission
+Live validation (real purchases, guarded dedicated profiles): Chrome's real optional-permission
 prompt, real transfers in Chrome and Firefox, pause and resume, cancel in the browser and retry, worker
 restarts while paused and while transferring, duplicate prevention, Full verification against
 Fanatical's MD5s, a damaged copy and its incremental repair, account isolation and a missing tab.
 
 Not yet verified: Firefox container isolation in a real browser (covered by unit tests only), the
 folder dialogs themselves (automation answers them, see above), and interaction parity by running the
-same clicks against HB (HB's own backup runs and a scratch reproduction stand in, see the Phase 5
-report).
+same clicks against HB (HB's own backup runs stand in).
 
-## Boundaries for later phases
+## Boundaries for later changes
 
 - Signed links stay in memory between the link request and `downloads.download()`.
 - Link hosts change only from observed Fanatical behavior; an unobserved host is never admitted by

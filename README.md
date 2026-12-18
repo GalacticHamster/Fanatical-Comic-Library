@@ -14,7 +14,7 @@ It is not affiliated with or endorsed by Fanatical.
 
 ## Installation and availability
 
-Version **1.0.3** supports Chrome and Firefox desktop 140+. The owner confirms 1.0.2 is published; 1.0.3 is a local release candidate and has not been submitted by this preparation. Verified store links will be added when available. Normal Firefox distribution requires signing.
+Version **1.1.0** supports Chrome and Firefox desktop 140+ and introduces the Download Manager beta. 1.0.7 is the published baseline; 1.1.0 is a local release candidate and has not been submitted by this preparation. Verified store links will be added when available. Normal Firefox distribution requires signing.
 
 For source installation or temporary Firefox testing, see [Development and testing](#development-and-testing).
 
@@ -83,10 +83,12 @@ It returns only a strict allowlisted ownership DTO to extension context. When
 the optional Download Manager is enabled, its order reader calls the same
 `GET /api/user/orders/{orderId}` in a signed-in Fanatical tab and returns an
 allowlisted file listing and a one-way account digest; its single-file link
-request is disabled in this version. The
-token, raw responses, activation/redemption fields, download URLs, payment,
-address, email, hashes, and key-like fields are never persisted, exported,
-logged, or messaged. The extension never calls `/api/basket` and has no cart,
+request (`GET /api/user/download/{orderId}/{fileId}`) returns a short-lived link
+that is returned from that tab to the background, used once to start the
+browser's download and not saved by the extension. The token, raw responses,
+activation/redemption fields, payment, address, email, hashes, and key-like
+fields are never persisted, exported, logged, or messaged, and download links
+are never persisted, exported or logged. The extension never calls `/api/basket` and has no cart,
 checkout, account-mutation, telemetry, backend, or remote-storage feature.
 
 ## Persisted local schema
@@ -271,7 +273,7 @@ These installs are for development and testing, not signed store distribution.
 
 ### Firefox desktop
 
-Run `npm run package:firefox` and extract `dist/FanaticalLibrary-1.0.3-firefox.zip`, or use the isolated candidate procedure in [release and pairing](docs/release-and-pairing.md). Select the extracted manifest through `about:debugging#/runtime/this-firefox`. This is a temporary development install; permanent distribution requires signing. Firefox 140+ is supported with a module event page and the same runtime assets as Chrome.
+Run `npm run package:firefox` and extract `dist/FanaticalLibrary-<version>-firefox.zip`, or use the isolated candidate procedure in [release and pairing](docs/release-and-pairing.md). Select the extracted manifest through `about:debugging#/runtime/this-firefox`. This is a temporary development install; permanent distribution requires signing. Firefox 140+ is supported with a module event page and the same runtime assets as Chrome.
 
 Compatible builds automatically pair using the existing `fanatical-library@galactichamster.com` and `galactic-library@galactichamster.com` IDs. Use **Check connection**. Advanced / Developer pairing retains custom IDs; signing/listing continuity must be confirmed before publication. Firefox central review asks the allowed GL extension to open its own options; it needs no native helper or private URL. Older GL versions show toolbar instructions.
 
