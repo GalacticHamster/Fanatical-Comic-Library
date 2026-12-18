@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.1.0
+
+- **Download Manager beta.** Open it from the toolbar popup, Options or the Orders panel and choose **Enable Download Manager**. It lists the DRM-free files of your saved Fanatical purchases (ebooks, comics and other direct downloads), and you review a download plan for a file, title, purchase or selection before anything starts. Choose preferred formats and a folder layout, follow queued work in Activity, see past downloads in History, and check an existing backup folder against Fanatical's file sizes and MD5 checksums. It is the same manager as Humble Library's, with Fanatical's products and orders.
+- The manager reads your saved orders in a signed-in Fanatical tab, using the site's own session in that page, and links your saved library to that Fanatical account; a tab signed in to another account is refused. Downloads request one short-lived link per file and are accepted only from Fanatical's delivery service. The order-wide "download all" request is never used. Keys are never revealed or redeemed.
+- Comics in Fanatical's comic bundles are filed and filtered as comics once their order is read, as Fanatical lists them, even though the saved library keeps them as books.
+- Identical repeat purchases of a bundle are downloaded once by default, keeping the copy you already downloaded so that Fanatical's updated files and repairs reach it. Backup checks can repair missing or damaged files, and a download history can be exported and imported between browsers of the same account.
+
+The Download Manager is off on fresh installations and upgrades. The browser asks for the optional download permission only when you start your first reviewed plan. Saved purchases, accounts, corrections, preferences and purchase sharing with Galactic Library do not need the beta or this permission and are unchanged.
+
 ## 1.0.7
 
 - A purchase with a part the scan cannot read no longer withholds its other products. Products whose bundle or pick-and-mix selection the order list confirms, each with its own product ID, are saved with the purchase's date and quantity. An unrecognized product type, a bundle missing from the order details, an unexpected or mismatched bundle and a malformed promotional item stay unresolved. The purchase is not marked complete and every later scan reads it again; a re-read never adds a second copy, and once every part is recognized the purchase completes normally. Promotional gifts are never saved as owned, and nothing is matched by title alone.
