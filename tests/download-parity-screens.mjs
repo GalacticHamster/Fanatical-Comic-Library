@@ -1,4 +1,4 @@
-// Side-by-side screenshots of Humble Library 1.2.0's and Fanatical Library's Download Managers in equivalent
+// Side-by-side screenshots of Humble Library's and Fanatical Library's Download Managers in equivalent
 // states, from disposable Chrome profiles with equivalent synthetic libraries.
 //   node tests/download-parity-screens.mjs --reference ../HB [--out <folder>]
 // The HB checkout is read only: its release files are copied into a temporary folder. Both extensions get
@@ -16,9 +16,13 @@ import {chromePipe} from './native-protocol.mjs';
 import {createRelease} from '../scripts/release.mjs';
 
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
-const reference = resolve(arg('--reference') ?? '../HB'), out = resolve(arg('--out') ?? 'audit-artifacts/download-manager-phase4/screens');
-const HB_COMMIT = '55858d4c2ad7f6bf069b3fe71ee1ee287c2ff28c';
-assert.equal(execFileSync('git', ['-C', reference, 'rev-parse', 'HEAD'], {encoding: 'utf8'}).trim(), HB_COMMIT, 'the HB checkout must be at v1.2.0');
+const reference = resolve(arg('--reference') ?? '../HB'), out = resolve(arg('--out') ?? 'audit-artifacts/download-manager-screens');
+// The HB release the mirror is pinned to; a later HB checkout is accepted only if every file the
+// screens load is unchanged since that release.
+const mirror = JSON.parse(await readFile(new URL('../scripts/download-mirror.json', import.meta.url), 'utf8'));
+const HB_COMMIT = mirror.reference.commit;
+execFileSync('git', ['-C', reference, 'merge-base', '--is-ancestor', HB_COMMIT, 'HEAD']);
+execFileSync('git', ['-C', reference, 'diff', '--quiet', HB_COMMIT, 'HEAD', '--', ':!tests', ':!docs', ':!*.md']);
 assert.equal(execFileSync('git', ['-C', reference, 'status', '--porcelain'], {encoding: 'utf8'}).trim(), '', 'the HB checkout must be clean');
 const binary = [process.env.CHROME_BIN, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/chromium'].find(Boolean);
 
@@ -197,7 +201,7 @@ try {
   for (const {state, mode, width} of shots) {
     const base = `${state}-${mode}-${width}`, html = join(out, base + '.html');
     await writeFile(html, `<!doctype html><meta charset="utf-8"><style>body{margin:0;font:14px system-ui;background:#888}div{display:flex;gap:12px;padding:12px;align-items:flex-start}figure{margin:0;background:#fff}figcaption{padding:6px 8px;font-weight:600}img{display:block;width:${width}px}</style>
-<div><figure><figcaption>Humble Library 1.2.0 · ${state} · ${mode} · ${width}px</figcaption><img src="${base}-hb.png"></figure><figure><figcaption>Fanatical Library · ${state} · ${mode} · ${width}px</figcaption><img src="${base}-fan.png"></figure></div>`);
+<div><figure><figcaption>Humble Library ${mirror.reference.tag} · ${state} · ${mode} · ${width}px</figcaption><img src="${base}-hb.png"></figure><figure><figcaption>Fanatical Library · ${state} · ${mode} · ${width}px</figcaption><img src="${base}-fan.png"></figure></div>`);
     await driver.send('Emulation.setDeviceMetricsOverride', {width: width * 2 + 36, height: 900, deviceScaleFactor: 1, mobile: false}, compose);
     await driver.send('Page.navigate', {url: pathToFileURL(html).href}, compose);
     await until('compose', async () => (await driver.send('Runtime.evaluate', {expression: '[...document.images].every(i => i.complete && i.naturalWidth > 0)', returnByValue: true}, compose)).result.value);
