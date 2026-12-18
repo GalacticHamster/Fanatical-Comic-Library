@@ -316,11 +316,12 @@ async function fanBackupChecks(phase, config) {
   }
   if (phase === 'modify-finish') {
     const r = JSON.parse(await until('the read ends', () => document.documentElement.dataset.fanModified, 60000));
-    // Firefox keeps the size the file had when it was chosen and reads only those bytes: an append is not
-    // seen. The checksum then describes the file as chosen, never a mix of old and new contents.
+    // Firefox keeps the size and time a file had when it was chosen but reads its current bytes; reads
+    // stop at the chosen size, so an append is not seen and the original bytes are hashed. (A same-size
+    // change in place would be read; a shorter file gives a short read, reported as changed.)
     if (config.firefox) {
-      check(r.status === 'complete' && r.md5 === config.largeMd5 && r.bytes === 256 * 1024 * 1024, 'Firefox reads the file as chosen: ' + JSON.stringify(r));
-      return { checks: ['Firefox: a file that grows while it is read is hashed as it was when chosen (the append is not seen; recorded as a browser limitation)'], firefox: r };
+      check(r.status === 'complete' && r.md5 === config.largeMd5 && r.bytes === 256 * 1024 * 1024, 'Firefox hashes the chosen size: ' + JSON.stringify(r));
+      return { checks: ['Firefox: a file that grows while it is read is hashed up to its chosen size (the append is not seen; recorded as a browser limitation)'], firefox: r };
     }
     check(r.status !== 'complete' && !r.digests, 'a file changed during reading gets no checksum: ' + JSON.stringify({ status: r.status, error: r.error }));
     return { checks: ['a file that changed on disk while being read is reported as changed, never verified (' + r.status + ')'] };

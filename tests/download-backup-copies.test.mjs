@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {load} from './download-fixture.mjs';
 
-// Observed in Phase 6 live validation: a repair downloaded beside a damaged copy is saved by the
-// browser under a numbered name, which history records; a full check must read both copies.
+// A repair downloaded beside a damaged copy is saved by the browser under a numbered name, which
+// history records; a Full check must read both copies (observed in live validation).
 const B = load(['download-paths.js', 'download-backup.js']).LibraryDownloadBackup;
 const md5 = s => createHash('md5').update(s).digest('hex');
-const DIR = 'Fanatical Library/Comics/Monster Mash Horror Comic Collection';
+const DIR = 'Library/Comics/Horror Comic Collection';
 const file = {fileKey: 'f', fileName: 'Return of the Living Dead 3.pdf', expectedSize: 100, checksums: {md5: md5('good')}, format: 'pdf',
   paths: [{layout: 'default', path: `${DIR}/Return of the Living Dead 3.pdf`}], names: ['Return of the Living Dead 3 (1).pdf']};
 const entries = [{path: `downloads/${DIR}/Return of the Living Dead 3.pdf`, size: 100, lastModified: 1}, {path: `downloads/${DIR}/Return of the Living Dead 3 (1).pdf`, size: 100, lastModified: 2}];

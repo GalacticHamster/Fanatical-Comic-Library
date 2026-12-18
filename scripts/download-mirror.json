@@ -4,15 +4,15 @@
   "description": "Download Manager modules and tests copied from Humble Library. Every difference from the pinned HB source is listed here with its reason. Check: node scripts/download-mirror.mjs",
   "reference": {
     "repository": "Humble Library (HB)",
-    "tag": "v1.2.0",
-    "commit": "55858d4c2ad7f6bf069b3fe71ee1ee287c2ff28c"
+    "tag": "v1.2.1",
+    "commit": "d042a8849df818b552a93775b291b77b75cfa5cd"
   },
   "files": [
     {
       "path": "src/download-store.js",
       "source": "download-store.js",
       "sourceSha256": "a11286c514342ff8e73c5ef3fd75d7e3f6e8356489aafc58956ca8f79f0f8786",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "src/download-paths.js",
@@ -29,7 +29,7 @@
     {
       "path": "src/download-core.js",
       "source": "download-core.js",
-      "sourceSha256": "1470999176acffc3410558200ca3d01cc340090418aa7ae5f76bad6725d5183d",
+      "sourceSha256": "edcd05922b401ebcdcbd6ce1d587418dc8544abe95b15318c957285adddf2edd",
       "differences": [
         {
           "reason": "Fanatical audio products (music, sound effects) are a content type of their own.",
@@ -98,48 +98,37 @@
       "path": "src/download-discovery.js",
       "source": "download-discovery.js",
       "sourceSha256": "fac98633bea22e1e48a7f583f021c7cc26c60af9e0100a6c8225552c0091e499",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "src/download-hash.js",
       "source": "download-hash.js",
       "sourceSha256": "b075e35aa7ae4e8527d811e6caa22c8c91b1c8766e468d50ed47ad1fd4abd811",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "src/download-verify-worker.js",
       "source": "download-verify-worker.js",
       "sourceSha256": "9d0983d93d2565aa179d7819409687efb44b9ffcd067c20895a3123d1f95bf45",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "src/download-backup.js",
       "source": "download-backup.js",
-      "sourceSha256": "289d50af9bd7fae6e5b31e75165a8822a0137ef41434c27aa7664cc4c6441698",
-      "differences": [
-        {
-          "reason": "A full check reads every copy at the expected place (download-backup.js toHash): a damaged copy no longer hides a good repair the browser saved beside it under a numbered name, as observed in Phase 6 live validation. HB has the same defect; recorded as an HB follow-up.",
-          "from": "  // Resolves a result after checksums were computed",
-          "to": "  // The local files a checksum read covers for one result: every size-only candidate; up to five of an\n  // ambiguous result or of several copies at the expected place (a damaged copy there never hides a\n  // good one beside it, such as a repair the browser saved under a numbered name); otherwise the chosen file.\n  function toHash(r) {\n    if (r.reason === 'size-only') return r.candidates;\n    if (r.state === 'ambiguous') return r.candidates.slice(0, 5);\n    if (r.reason === 'several-copies') return r.candidates.filter(c => c.rank === 'path').slice(0, 5);\n    return r.chosen ? [r.chosen] : [];\n  }\n  // Resolves a result after checksums were computed"
-        },
-        {
-          "reason": "A full check reads every copy at the expected place (download-backup.js toHash): a damaged copy no longer hides a good repair the browser saved beside it under a numbered name, as observed in Phase 6 live validation. HB has the same defect; recorded as an HB follow-up.",
-          "from": "checksumResult, resolve, looksLikeEpub",
-          "to": "checksumResult, toHash, resolve, looksLikeEpub"
-        }
-      ]
+      "sourceSha256": "16367d7693592f48154c743e9bf09e99c8eebc1db01bcdfb4b60efcd015b5d47",
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "src/download-backup-access.js",
       "source": "download-backup-access.js",
       "sourceSha256": "08aa4a1e592307666ac5e786e3fb0df3d11293e3a5707fd955ff45bb4e713a39",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "src/download-history.js",
       "source": "download-history.js",
       "sourceSha256": "5d6de255f2d9c55d8a9795e0d45ed2ffaeb43b300795deadbaac2085b3d03d06",
-      "note": "Copied unchanged from HB v1.2.0.",
+      "note": "Copied unchanged from HB.",
       "differences": [
         {
           "reason": "History file capacity: Fanatical identities are longer than Humble's (a purchase ID carries a 64-hex digest of the order ID in place of the raw ID), so a record takes about 1.5 times the bytes. Measured at 50,000 files a history is 43 MiB, over HB's 32 MiB. FAN writes the file without indentation and accepts up to 48 MiB, keeping at least HB's capacity while the text stays well under the browsers' message limits. The record limit is HB's.",
@@ -151,7 +140,7 @@
     {
       "path": "src/download-background.js",
       "source": "download-background.js",
-      "sourceSha256": "45b2fdccfdb7dd37cd446eab9efc4697f93c1a8c9332191523def41fc21b7a36",
+      "sourceSha256": "cf0b9c0aefc162e63ae191fdae542f600b580628aac0d2b8e0f2f4221dc8ffe4",
       "differences": [
         {
           "reason": "Header: Fanatical tabs read orders and request links through the adapter; FAN wiring.",
@@ -195,8 +184,8 @@
           "to": "    const db = await S.indexedDB(global.indexedDB, 'fan-downloads-' + H.PROVIDER);\n    const provider = H.backgroundProvider({ state, association, remote });"
         },
         {
-          "reason": "No migration: access follows only the opt-in and the permission. Work left active when the background starts without the permission (removed while it was not running) is held as on removal (observed in Phase 6 live validation; HB follow-up).",
-          "from": "  // Downloads start only after the earlier storage has moved: until then the engine sees no\n  // downloads permission, so nothing is started from a half-migrated queue.\n  async function migrate({ db, engine }) {\n    try { migration = await M.migrate({ area, db, provider: H.PROVIDER }); }\n    catch (error) { migration = { state: 'error', error: D.redact(error?.message ?? error) }; }\n    engine.setDownloads(migration.state === 'done' && await optedIn() && await hasDownloadPermission() ? chrome.downloads : null);\n    if (migration.state === 'done') engine.pump();\n  }",
+          "reason": "No migration: access follows only the opt-in and the permission (work left active without the permission is held at startup, as in HB).",
+          "from": "  // Downloads start only after the earlier storage has moved: until then the engine sees no\n  // downloads permission, so nothing is started from a half-migrated queue.\n  async function migrate({ db, engine }) {\n    try { migration = await M.migrate({ area, db, provider: H.PROVIDER }); }\n    catch (error) { migration = { state: 'error', error: D.redact(error?.message ?? error) }; }\n    const enabled = migration.state === 'done' && await optedIn(), allowed = enabled && await hasDownloadPermission();\n    engine.setDownloads(allowed ? chrome.downloads : null);\n    // Work left running or waiting without the permission (removed while the background was not\n    // running, so no removal event arrived) is held as on removal, never shown as progressing.\n    if (enabled && !allowed) {\n      const { counts } = await engine.status({ states: [], limit: 0 });\n      if (['downloading', 'starting', 'signing', 'queued', 'retry-wait'].some(k => counts[k] > 0)) await engine.command('pause-all', [], { holdWaiting: true });\n    }\n    if (migration.state === 'done') engine.pump();\n  }",
           "to": "  // FAN has no earlier download storage to move: downloads follow the opt-in and the permission.\n  async function migrate({ engine }) {\n    const enabled = await optedIn(), allowed = enabled && await hasDownloadPermission();\n    engine.setDownloads(allowed ? chrome.downloads : null);\n    // Work left running or waiting without the permission (removed while the background was not\n    // running, so no removal event arrived) is held as on removal, never shown as progressing.\n    if (enabled && !allowed) {\n      const { counts } = await engine.status({ states: [], limit: 0 });\n      if (['downloading', 'starting', 'signing', 'queued', 'retry-wait'].some(k => counts[k] > 0)) await engine.command('pause-all', [], { holdWaiting: true });\n    }\n    engine.pump();\n  }"
         },
         {
@@ -350,7 +339,7 @@
     {
       "path": "src/downloads-backup.js",
       "source": "downloads-backup.js",
-      "sourceSha256": "7c56934c6665479642d7fa18626709c7f31fdd9a313b486fe0e2c17825a5aa75",
+      "sourceSha256": "913e616470859d7e3676c1b845a04fdd6d3213f982f84f0ae55bcec2fdb55b30",
       "differences": [
         {
           "reason": "Fanatical wording and names: every Humble is Fanatical (applied first, so it reverses last).",
@@ -377,11 +366,6 @@
           "reason": "History file capacity: Fanatical identities are longer than Humble's (a purchase ID carries a 64-hex digest of the order ID in place of the raw ID), so a record takes about 1.5 times the bytes. Measured at 50,000 files a history is 43 MiB, over HB's 32 MiB. FAN writes the file without indentation and accepts up to 48 MiB, keeping at least HB's capacity while the text stays well under the browsers' message limits. The record limit is HB's.",
           "from": "if (file.size > 32 * 1024 * 1024) { say('dl-history-port-status', IMPORT_ERRORS['too-large']); return; }",
           "to": "if (file.size > 48 * 1024 * 1024) { say('dl-history-port-status', IMPORT_ERRORS['too-large']); return; }"
-        },
-        {
-          "reason": "A full check reads every copy at the expected place (download-backup.js toHash): a damaged copy no longer hides a good repair the browser saved beside it under a numbered name, as observed in Phase 6 live validation. HB has the same defect; recorded as an HB follow-up.",
-          "from": "for (const c of (r.reason === 'size-only' ? r.candidates : r.state === 'ambiguous' ? r.candidates.slice(0, 5) : [r.chosen])) {",
-          "to": "for (const c of B.toHash(r)) {"
         }
       ]
     },
@@ -608,19 +592,19 @@
       "path": "tests/download-store-contract.js",
       "source": "tests/download-store-contract.js",
       "sourceSha256": "bfbf6f29823c563d17a751f9feddb43ae6bea8293c9d394506980f972d579dc2",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "tests/download-purchase-fixture.mjs",
       "source": "tests/download-purchase-fixture.mjs",
       "sourceSha256": "0841a6cfd0566572d235f4cde2e67243e53fa7009b5e37a2017e4753364dd1ba",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "tests/download-store.test.mjs",
       "source": "tests/download-store.test.mjs",
       "sourceSha256": "0e97f66acf53e9bf18fb564032364127a1db088d939485758a2b1aa84b83ed1b",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "tests/download-core.test.mjs",
@@ -644,37 +628,37 @@
       "path": "tests/download-paths.test.mjs",
       "source": "tests/download-paths.test.mjs",
       "sourceSha256": "cde2ce07bec81948818c7dcdc257eb9f2e795d1dbb67e163aa0835b3a7c8bbc8",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "tests/download-discovery.test.mjs",
       "source": "tests/download-discovery.test.mjs",
       "sourceSha256": "3cdfe41be4a5c1bb9e606429b2e1780e0216669b7510cf3c6552fa010cab0027",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "tests/download-hash.test.mjs",
       "source": "tests/download-hash.test.mjs",
       "sourceSha256": "175e37097795ddea5a44c81790a215b4af5de251a7281353a3cce56f1d6b0219",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "tests/download-hash-differential.test.mjs",
       "source": "tests/download-hash-differential.test.mjs",
       "sourceSha256": "883e8dbdaaa921564037e9feddd2e16d3b093154a2c1d9ba4a26e4b588879dc3",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "tests/download-history.test.mjs",
       "source": "tests/download-history.test.mjs",
       "sourceSha256": "815a63b4242558fbe958839bfb3222a47af4a5630f60a129317f2be0a4f1ea15",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "tests/download-backup.test.mjs",
       "source": "tests/download-backup.test.mjs",
       "sourceSha256": "7a98ffe96d43841802ef1d623be985bc365ce51fe2e8370d1f51d7e1cb91451d",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "tests/download-backup-scope.test.mjs",
@@ -709,7 +693,7 @@
       "path": "tests/download-incremental.test.mjs",
       "source": "tests/download-incremental.test.mjs",
       "sourceSha256": "34d2aa39ed4c3848af93e31053979b9cfc9d74500bfedbb4c701a373cea2e5aa",
-      "note": "Copied unchanged from HB v1.2.0."
+      "note": "Copied unchanged from HB."
     },
     {
       "path": "tests/download-recognition.test.mjs",
@@ -756,6 +740,12 @@
           "to": "perf = false;"
         }
       ]
+    },
+    {
+      "path": "tests/download-backup-copies.test.mjs",
+      "source": "tests/download-backup-copies.test.mjs",
+      "sourceSha256": "8c246897d678031052cfe0921f80e498a635327b374aa12376bccce0433fc966",
+      "note": "Copied unchanged from HB."
     }
   ]
 }

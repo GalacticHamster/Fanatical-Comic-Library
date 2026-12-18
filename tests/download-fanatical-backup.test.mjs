@@ -77,6 +77,29 @@ test('repeat purchases of one bundle are planned once by default; the same comic
   assert.equal(new Set(separate.entries.filter(e => e.include).map(e => e.target)).size, 6, 'each with its own destination');
 });
 
+test('repeat purchases: the downloaded purchase is kept and receives a Fanatical re-upload; the other bundle keeps its own copy', async () => {
+  const b = await ready([X1, X2, Y]);
+  const [x1] = purchaseOf(b, X1), [x2] = purchaseOf(b, X2), [y] = purchaseOf(b, Y);
+  // The downloaded purchase is the one an identifier order would not choose.
+  const [first, downloaded] = [x1, x2].sort();
+  const files = await expected(b, 'browser-downloads');
+  await completed(b, files.filter(f => f.purchaseId === downloaded));
+  // Fanatical replaces the shared comic in bundle X: both X purchases list the new version.
+  await b.db.tx(['files'], 'readwrite', async t => {
+    for (const f of files.filter(f => [x1, x2].includes(f.purchaseId) && f.fileName === 'synthetic_shared_comic.cbz')) {
+      const row = await t.get('files', [ACCOUNT, f.fileKey]); await t.put('files', {...row, expectedSize: row.expectedSize + 11, checksums: {md5: 'c'.repeat(32)}});
+    }
+  });
+  for (const options of [{}, {incremental: {include: ['new', 'updates']}}]) {
+    const p = await plan(b, options);
+    assert.equal(p.duplicatePurchases.length, 1, JSON.stringify(options));
+    assert.deepEqual([p.duplicatePurchases[0].purchaseId, p.duplicatePurchases[0].representative], [first, downloaded], 'the downloaded purchase is kept: ' + JSON.stringify(options));
+    const x = p.entries.filter(e => e.include && [x1, x2].includes(e.purchaseId));
+    assert.deepEqual(x.map(e => [e.purchaseId, e.fileName]), [[downloaded, 'synthetic_shared_comic.cbz']], 'only the re-uploaded file, in the downloaded purchase: ' + JSON.stringify(options));
+    assert.ok(p.entries.some(e => e.include && e.purchaseId === y && e.fileName === 'synthetic_shared_comic.cbz'), 'bundle Y keeps its own copy');
+  }
+});
+
 test('negative control: without otherEntitlements on Fanatical purchases, identical repeat purchases would never be compared', async () => {
   const from = "items: [], otherEntitlements: 0 });";
   const b = await background({orders: [X1, X2], replace: {'download-fanatical.js': [from, 'items: [] });']}});
