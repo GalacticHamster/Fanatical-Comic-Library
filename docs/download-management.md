@@ -217,7 +217,10 @@ fixture, apart from admission (refunded or removed products are not accessible).
 - **Existing libraries:** a library saved before offers were recorded has products with no
   `pickAndMix`. The next Import new purchases (Quick update) reads those orders again, up to 50 per
   update, and the offers appear; nothing is cleared or reset. Until then such products are their own
-  purchases.
+  purchases, and the manager shows a notice naming how many saved orders still need this one-time update,
+  with an action that opens Fanatical's Orders page (where Import new purchases runs). The count comes
+  from the saved library with the same rule the import uses, so it stays accurate after an interrupted or
+  partial import and the notice disappears once no order needs it. Opening the manager reads nothing.
 - **Listing after a read:** a product the read found without any download is left out of the list, and
   a purchase left without products is not listed.
 - **Page functions:** `readOrderInPage` and `requestLinkInPage` run in Fanatical's page (MAIN world). The
