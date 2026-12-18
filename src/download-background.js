@@ -496,7 +496,7 @@
       const records = await db.tx(['purchases'], 'readonly', async t => new Map(inv.accountId ?
         (await t.query('purchases', { prefix: [inv.accountId] })).map(r => [r.purchaseId, r]) : []));
       const label = (await area.get({ fanaticalProfileLabel: '' })).fanaticalProfileLabel;
-      return { bound: Boolean(inv.scope), accountId: inv.accountId, accountLabel: label, purchases: inv.purchases.map(native => { const r = records.get(native.purchaseId), p = H.presentedPurchase(H.observedPurchase(native, H.observedTypesOfRecord(r)), r); return { purchaseId: p.purchaseId, title: p.title, purchasedAt: p.purchasedAt, folderDate: p.folderDate, dateSource: p.dateSource, firstSeenAt: p.firstSeenAt, items: p.items, group: p.group ?? null,
+      return { bound: Boolean(inv.scope), accountId: inv.accountId, accountLabel: label, purchases: inv.purchases.map(native => { const r = records.get(native.purchaseId), p = H.presentedPurchase(H.observedPurchase(native, H.observedTypesOfRecord(r)), r); return { purchaseId: p.purchaseId, title: p.title, purchasedAt: p.purchasedAt, folderDate: p.folderDate, dateSource: p.dateSource, firstSeenAt: p.firstSeenAt, items: p.items,
         contentTypes: [...new Set(p.items.map(i => i.contentType))], detailsLoadedAt: r?.observedAt ?? null, detailsStatus: r?.status ?? null, verifiedFiles: r?.items?.reduce((count, item) => count + (item.files ?? item.keptFiles ?? 0), 0) ?? 0 }; }).filter(p => p.items.length) };
     },
     async 'purchase-activity'({ db }, { kind, expectedAccount }) {
@@ -507,8 +507,12 @@
         attention: ['review', 'failed', 'needs-signin', 'unresolved']
       };
       if (kind !== 'completed' && !Object.hasOwn(activity, kind)) throw Error('Unknown purchase activity filter.');
-      if (kind === 'completed') return db.tx(['history'], 'readonly', async t =>
-        [...new Set((await t.query('history', { prefix: [accountId] })).map(r => r.purchaseId))]);
+      // A file's current purchase: a product downloaded before its pick-and-mix offer was known now
+      // belongs to the offer's purchase.
+      if (kind === 'completed') return db.tx(['history', 'files'], 'readonly', async t => {
+        const current = new Map((await t.query('files', { prefix: [accountId] })).map(f => [f.fileKey, f.purchaseId]));
+        return [...new Set((await t.query('history', { prefix: [accountId] })).map(r => current.get(r.fileKey) ?? r.purchaseId))];
+      });
       return db.tx(['queue'], 'readonly', async t => {
         const ids = new Set();
         for (const state of activity[kind]) for (const row of await t.query('queue', { index: 'state', prefix: [accountId, state] })) ids.add(row.file.purchaseId);

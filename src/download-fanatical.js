@@ -177,6 +177,14 @@
   // compares the two, so files of another or a reset association are never offered.
   const savedDigest = (state, accountId) => { const r = state?.[ACCOUNTS_KEY]?.[accountId]; return object(r) && DIGEST.test(r.digest ?? '') ? r.digest : null; };
   const sameScope = (a, b) => object(a) && object(b) && DIGEST.test(a.account ?? '') && a.account === b.account;
+  // The pick-and-mix offer of a directly bought product's origin, and the offer's purchase key: a
+  // deterministic name hash, so a purchase is the same offer of the same order in every browser.
+  const offerOf = (origin, itemId) => origin?.bundle?.sourceItemId === itemId && typeof origin.pickAndMix === 'string' ? text(origin.pickAndMix, 120) : '';
+  function offerId(name) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+    for (const ch of name) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; }
+    return 'offer-' + a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+  }
   const formatsOf = v => Array.isArray(v) && v.some(f => typeof f === 'string' && f.trim());
   const keyOnly = item => (item.purchaseOrigins ?? []).some(o => typeof o?.keyStatus === 'string') && !formatsOf(item.formats) && !(item.purchaseOrigins ?? []).some(o => formatsOf(o?.formats));
   function inventory(state) {
@@ -189,15 +197,18 @@
       if (!itemId || item.source !== 'fanatical') continue;
       for (const origin of Array.isArray(item.purchaseOrigins) ? item.purchaseOrigins : []) {
         const ref = typeof origin?.purchaseRef === 'string' && DIGEST.test(origin.purchaseRef) ? origin.purchaseRef : null;
-        const parentId = oidOrNull(origin?.bundle?.sourceItemId);
-        if (!ref || !parentId) continue;
+        const bundleId = oidOrNull(origin?.bundle?.sourceItemId);
+        if (!ref || !bundleId) continue;
+        // A product bought directly in a pick-and-mix offer belongs to the offer's purchase, as a bundle's
+        // products belong to the bundle (offerOf); any other origin is its bundle or the product itself.
+        const offer = offerOf(origin, itemId), parentId = offer ? offerId(offer) : bundleId;
         const purchaseId = ref + ':' + parentId;
         if (!purchases.has(purchaseId)) {
           const orderId = oidOrNull(navigation[ref]);
           // otherEntitlements: HB counts a purchase's key entitlements here, apart from its items. Key-only
           // products are counted here (keyOnly); other key products are counted in the order's record
           // (redeemElsewhere) once it is read. Either keeps such a bundle out of identical-bundle comparison.
-          purchases.set(purchaseId, { purchaseId, purchaseRef: ref, parentId, orderId, title: text(origin.bundle.title) || text(item.title) || 'Untitled purchase',
+          purchases.set(purchaseId, { purchaseId, purchaseRef: ref, parentId, ...(offer ? { offer } : {}), orderId, title: offer || text(origin.bundle.title) || text(item.title) || 'Untitled purchase',
             purchasedAt: typeof origin.purchaseDate === 'string' && Number.isFinite(Date.parse(origin.purchaseDate)) ? origin.purchaseDate : null, items: [], otherEntitlements: 0 });
         }
         const p = purchases.get(purchaseId);
@@ -254,17 +265,22 @@
   // complete, and listing the purchase's parent product with every saved product of the purchase.
   async function orderAgreement(purchase, order) {
     if (order?.id !== purchase.orderId || order.status !== 'COMPLETE' || await orderReference(order.id) !== purchase.purchaseRef) return { order: false, members: false };
-    const parent = order.items.find(i => i.id === purchase.parentId);
-    const listed = parent ? (Array.isArray(parent.products) ? parent.products : [parent]) : [];
-    return { order: true, members: Boolean(parent) && purchase.items.every(i => listed.some(p => p.id === i.itemId)) };
+    const listed = listedOf(purchase, order);
+    return { order: true, members: listed.length > 0 && purchase.items.every(i => listed.some(p => p.id === i.itemId)) };
   }
 
   // ------------------------------------------------------------ admission and file roles
   // record: { purchaseId, purchaseTitle, observedAt, accountId, items, files, redeemElsewhere, unparsed }
+  // The products an order lists for a purchase: a bundle's products, a directly bought product itself,
+  // or the directly bought products of a pick-and-mix offer.
+  function listedOf(purchase, order) {
+    if (purchase.offer) return order.items.filter(i => !Array.isArray(i.products) && i.pickAndMix === purchase.offer);
+    const parent = order.items.find(i => i.id === purchase.parentId);
+    return parent ? (Array.isArray(parent.products) ? parent.products : [parent]) : [];
+  }
   function admit({ purchase, order, accountId, accountDigest, observedAt }) {
-    const L = D(), files = [], items = [], parent = order.items.find(i => i.id === purchase.parentId);
-    // A directly bought product is its own parent; a bundle lists its purchased products.
-    const listed = parent ? (Array.isArray(parent.products) ? parent.products : [parent]) : [];
+    const L = D(), files = [], items = [];
+    const listed = listedOf(purchase, order);
     const byId = new Map(listed.filter(p => p.id).map(p => [p.id, p]));
     let redeemElsewhere = 0;
     for (const inv of purchase.items) {
@@ -293,7 +309,8 @@
             if (!f.id || !fileName) { problems.push('invalid-file'); continue; }
             try {
               produced.push(L.normalizeFile({
-                fileKey: `${PROVIDER}:${inv.itemId}:${L.hash([purchase.purchaseId, entry.id, f.id].join('|'))}`, provider: PROVIDER, accountId,
+                // A pick-and-mix product keeps the file identity it has as a product of its own.
+                fileKey: `${PROVIDER}:${inv.itemId}:${L.hash([purchase.offer ? purchase.purchaseRef + ':' + inv.itemId : purchase.purchaseId, entry.id, f.id].join('|'))}`, provider: PROVIDER, accountId,
                 purchaseId: purchase.purchaseId, purchaseTitle: purchase.title, itemId: inv.itemId, itemTitle: inv.title || p.name,
                 contentType, format, label: entry.name || null, fileName,
                 expectedSize: Number.isSafeInteger(f.size) && f.size >= 0 ? f.size : null, checksums: md5 ? { md5 } : {},
@@ -307,9 +324,7 @@
         if (!produced.length) resolution = p.downloads.every(d => d.sample) ? 'no-direct-download' : 'unresolved';
       }
       files.push(...produced);
-      // offer: the pick-and-mix offer Fanatical lists a directly bought product under (presentation only).
-      const offer = parent && !Array.isArray(parent.products) && parent.id === purchase.parentId && parent.pickAndMix ? parent.pickAndMix : null;
-      items.push({ itemId: inv.itemId, title: inv.title, contentType: p ? contentTypeOf(p) : 'unknown', resolution, files: produced.length, problems: [...new Set(problems)].slice(0, 5), ...(offer ? { offer } : {}) });
+      items.push({ itemId: inv.itemId, title: inv.title, contentType: p ? contentTypeOf(p) : 'unknown', resolution, files: produced.length, problems: [...new Set(problems)].slice(0, 5) });
     }
     // Listed by Fanatical in this purchase but absent from the saved library: rescan before downloading.
     const known = new Set(purchase.items.map(i => i.itemId));
@@ -445,14 +460,12 @@
     return { ...purchase, items, ...(object(purchase.itemKinds) ? { itemKinds: items.reduce((o, i) => { o[i.contentType] = (o[i.contentType] ?? 0) + 1; return o; }, {}) } : {}) };
   }
   // The manager's view of a purchase after its order was read: products Fanatical lists without any
-  // download are left out, and directly bought pick-and-mix products carry their offer, so the manager
-  // can show the products of one order and offer together. Identities are unchanged.
+  // download are left out. Identities are unchanged.
   function presentedPurchase(purchase, record) {
     if (!object(purchase) || !Array.isArray(purchase.items) || !object(record) || !Array.isArray(record.items)) return purchase;
     const read = new Map(record.items.filter(object).map(i => [i.itemId, i]));
     const items = purchase.items.filter(i => { const r = read.get(i.itemId); return !(r?.resolution === 'no-direct-download' && !r.files && !r.keptFiles); });
-    const offers = [...new Set(items.map(i => read.get(i.itemId)?.offer).filter(o => typeof o === 'string' && o))];
-    return { ...purchase, items, ...(offers.length === 1 ? { group: { key: 'offer:' + purchase.purchaseRef + ':' + offers[0], title: offers[0] } } : {}) };
+    return items.length === purchase.items.length ? purchase : { ...purchase, items };
   }
   const observedTypesOfFiles = files => new Map((files ?? []).filter(f => !f?.supplemental && Object.hasOwn(CONTENT, f?.contentType ?? '')).map(f => [f.itemId, f.contentType]));
   const observedTypesOfRecord = record => new Map((record?.items ?? []).filter(i => i?.resolution === 'verified' && Object.hasOwn(CONTENT, i.contentType ?? '')).map(i => [i.itemId, i.contentType]));
@@ -478,7 +491,9 @@
         if (!LINK_REQUESTS.enabled) return fail('validation-disarmed');
         const ref = item?.file?.providerRef, inv = inventory(await state());
         if (!object(ref) || inv.accountId !== item.accountId) return fail('account');
-        const purchase = inv.purchases.find(p => p.purchaseRef === ref.purchaseRef && p.parentId === ref.parentId);
+        const purchase = inv.purchases.find(p => p.purchaseRef === ref.purchaseRef && p.parentId === ref.parentId)
+          // Queued before its product's pick-and-mix offer was known: the offer's purchase holds it now.
+          ?? inv.purchases.find(p => p.purchaseRef === ref.purchaseRef && p.offer && ref.parentId === ref.productId && p.items.some(i => i.itemId === ref.productId));
         if (!purchase?.items.some(i => i.itemId === ref.productId)) return fail('not-entitled');
         if (!purchase.orderId) return fail('order-reference-missing');
         const saved = await association.get(inv.accountId);
