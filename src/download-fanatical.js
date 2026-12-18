@@ -103,7 +103,8 @@
     const items = (Array.isArray(data.items) ? data.items : []).slice(0, 500).map(item => {
       if (!item || typeof item !== 'object') return null;
       const games = Array.isArray(item.bundles) && item.bundles.length ? item.bundles.flatMap(b => Array.isArray(b?.games) ? b.games : []) : null;
-      return { ...product(item), products: games ? games.map(product).filter(Boolean) : null };
+      // pickAndMix: the name of the pick-and-mix offer a directly bought product was chosen in.
+      return { ...product(item), pickAndMix: games ? null : clip(item.pickAndMix, 120), products: games ? games.map(product).filter(Boolean) : null };
     }).filter(Boolean);
     return { ok: true, account, emailConfirmed, order: { id: oid(data._id), status: clip(data.status, 20), date: clip(data.date, 40), items } };
   }
@@ -159,7 +160,7 @@
     const items = r.order.items.slice(0, LIMITS.items).filter(object).map(item => {
       const p = validProduct(item), list = Array.isArray(item.products) ? item.products.filter(object).map(validProduct) : null;
       products += 1 + (list?.length ?? 0);
-      return { ...p, products: list };
+      return { ...p, pickAndMix: list ? '' : text(item.pickAndMix, 120), products: list };
     });
     if (products > LIMITS.products + LIMITS.items) return null;
     return { account: r.account, emailConfirmed: typeof r.emailConfirmed === 'boolean' ? r.emailConfirmed : null,
@@ -176,6 +177,8 @@
   // compares the two, so files of another or a reset association are never offered.
   const savedDigest = (state, accountId) => { const r = state?.[ACCOUNTS_KEY]?.[accountId]; return object(r) && DIGEST.test(r.digest ?? '') ? r.digest : null; };
   const sameScope = (a, b) => object(a) && object(b) && DIGEST.test(a.account ?? '') && a.account === b.account;
+  const formatsOf = v => Array.isArray(v) && v.some(f => typeof f === 'string' && f.trim());
+  const keyOnly = item => (item.purchaseOrigins ?? []).some(o => typeof o?.keyStatus === 'string') && !formatsOf(item.formats) && !(item.purchaseOrigins ?? []).some(o => formatsOf(o?.formats));
   function inventory(state) {
     const accountId = typeof state?.fanaticalAccountId === 'string' && KEY.test(state.fanaticalAccountId) ? state.fanaticalAccountId : null;
     if (!accountId) return { accountId: null, scope: null, purchases: [] };
@@ -191,19 +194,23 @@
         const purchaseId = ref + ':' + parentId;
         if (!purchases.has(purchaseId)) {
           const orderId = oidOrNull(navigation[ref]);
-          // otherEntitlements: HB counts a purchase's key entitlements here, apart from its items. Every saved
-          // Fanatical product is an item; key products are counted in the order's record (redeemElsewhere)
-          // once it is read, which keeps such a bundle out of identical-bundle comparison as HB does.
+          // otherEntitlements: HB counts a purchase's key entitlements here, apart from its items. Key-only
+          // products are counted here (keyOnly); other key products are counted in the order's record
+          // (redeemElsewhere) once it is read. Either keeps such a bundle out of identical-bundle comparison.
           purchases.set(purchaseId, { purchaseId, purchaseRef: ref, parentId, orderId, title: text(origin.bundle.title) || text(item.title) || 'Untitled purchase',
             purchasedAt: typeof origin.purchaseDate === 'string' && Number.isFinite(Date.parse(origin.purchaseDate)) ? origin.purchaseDate : null, items: [], otherEntitlements: 0 });
         }
         const p = purchases.get(purchaseId);
-        if (!p.items.some(i => i.itemId === itemId)) p.items.push({ itemId, title: text(item.title) || 'Untitled item', contentType: CONTENT[item.mediaType] ?? 'unknown', admitted: true });
+        if (p.items.some(i => i.itemId === itemId)) continue;
+        // A product the scan recorded as a key (key status) with no downloadable format is an entitlement
+        // redeemed elsewhere, not a download, as Humble Library counts key entitlements apart from its items.
+        if (keyOnly(item)) { p.otherEntitlements++; continue; }
+        p.items.push({ itemId, title: text(item.title) || 'Untitled item', contentType: CONTENT[item.mediaType] ?? 'unknown', admitted: true });
       }
     }
     return { accountId, scope: { account: savedDigest(state, accountId) },
       // By purchase name, as Humble Library's inventory: the manager's Purchase name sort relies on it.
-      purchases: [...purchases.values()].sort((a, b) => String(a.title ?? '').localeCompare(String(b.title ?? '')) || (a.purchaseId < b.purchaseId ? -1 : 1)) };
+      purchases: [...purchases.values()].filter(p => p.items.length).sort((a, b) => String(a.title ?? '').localeCompare(String(b.title ?? '')) || (a.purchaseId < b.purchaseId ? -1 : 1)) };
   }
 
   // ------------------------------------------------------------ account association
@@ -300,7 +307,9 @@
         if (!produced.length) resolution = p.downloads.every(d => d.sample) ? 'no-direct-download' : 'unresolved';
       }
       files.push(...produced);
-      items.push({ itemId: inv.itemId, title: inv.title, contentType: p ? contentTypeOf(p) : 'unknown', resolution, files: produced.length, problems: [...new Set(problems)].slice(0, 5) });
+      // offer: the pick-and-mix offer Fanatical lists a directly bought product under (presentation only).
+      const offer = parent && !Array.isArray(parent.products) && parent.id === purchase.parentId && parent.pickAndMix ? parent.pickAndMix : null;
+      items.push({ itemId: inv.itemId, title: inv.title, contentType: p ? contentTypeOf(p) : 'unknown', resolution, files: produced.length, problems: [...new Set(problems)].slice(0, 5), ...(offer ? { offer } : {}) });
     }
     // Listed by Fanatical in this purchase but absent from the saved library: rescan before downloading.
     const known = new Set(purchase.items.map(i => i.itemId));
@@ -435,6 +444,16 @@
     if (!changed) return purchase;
     return { ...purchase, items, ...(object(purchase.itemKinds) ? { itemKinds: items.reduce((o, i) => { o[i.contentType] = (o[i.contentType] ?? 0) + 1; return o; }, {}) } : {}) };
   }
+  // The manager's view of a purchase after its order was read: products Fanatical lists without any
+  // download are left out, and directly bought pick-and-mix products carry their offer, so the manager
+  // can show the products of one order and offer together. Identities are unchanged.
+  function presentedPurchase(purchase, record) {
+    if (!object(purchase) || !Array.isArray(purchase.items) || !object(record) || !Array.isArray(record.items)) return purchase;
+    const read = new Map(record.items.filter(object).map(i => [i.itemId, i]));
+    const items = purchase.items.filter(i => { const r = read.get(i.itemId); return !(r?.resolution === 'no-direct-download' && !r.files && !r.keptFiles); });
+    const offers = [...new Set(items.map(i => read.get(i.itemId)?.offer).filter(o => typeof o === 'string' && o))];
+    return { ...purchase, items, ...(offers.length === 1 ? { group: { key: 'offer:' + purchase.purchaseRef + ':' + offers[0], title: offers[0] } } : {}) };
+  }
   const observedTypesOfFiles = files => new Map((files ?? []).filter(f => !f?.supplemental && Object.hasOwn(CONTENT, f?.contentType ?? '')).map(f => [f.itemId, f.contentType]));
   const observedTypesOfRecord = record => new Map((record?.items ?? []).filter(i => i?.resolution === 'verified' && Object.hasOwn(CONTENT, i.contentType ?? '')).map(i => [i.itemId, i.contentType]));
 
@@ -479,6 +498,6 @@
     };
   }
 
-  global.FanaticalDownloads = Object.freeze({ PROVIDER, ROOT, ORIGIN, MANAGER_PAGE, READY, STAGES, STATE_KEYS, ACCOUNTS_KEY, LIMITS, LINK_REQUESTS, archiveMediaFormat, contentTypeOf, observedPurchase, observedTypesOfFiles, observedTypesOfRecord, readOrderInPage, requestLinkInPage,
+  global.FanaticalDownloads = Object.freeze({ PROVIDER, ROOT, ORIGIN, MANAGER_PAGE, READY, STAGES, STATE_KEYS, ACCOUNTS_KEY, LIMITS, LINK_REQUESTS, archiveMediaFormat, contentTypeOf, observedPurchase, presentedPurchase, observedTypesOfFiles, observedTypesOfRecord, readOrderInPage, requestLinkInPage,
     validOrderReply, inventory, sameScope, listingOrder, associate, storedAssociation, orderReference, orderAgreement, admit, registrationOf, createRemote, createReader, allowUrl, linkPath, backgroundProvider });
 })(globalThis);

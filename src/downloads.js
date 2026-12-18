@@ -203,27 +203,57 @@
     }
     return make('div', { className: 'dl-select-row' }, box, row);
   }
+  // Purchases Fanatical groups (pick-and-mix products of one order and offer) are shown together; each
+  // product keeps its own purchase identity for selection, plans, folders and history.
+  function grouped(rows) {
+    const out = [], groups = new Map();
+    for (const row of rows) {
+      const g = row.p.group;
+      if (!g?.key) { out.push(row); continue; }
+      if (!groups.has(g.key)) { const entry = { key: g.key, title: g.title, members: [] }; groups.set(g.key, entry); out.push(entry); }
+      groups.get(g.key).members.push(row);
+    }
+    return out.map(e => e.members?.length === 1 ? e.members[0] : e);
+  }
+  const ORDER = ['pending', 'failed', 'unread', 'stale', 'verified', 'no-files'];
+  function purchaseRow({ p, items }) {
+    const list = make('div', { className: 'dl-children' }), eligible = items.filter(i => i.admitted);
+    const box = checkbox('Select ' + (items.length === p.items.length ? 'all eligible titles in ' : 'matching titles in ') + (p.title ?? 'purchase'),
+      false, checked => { choose(p, eligible, checked); invalidate(); selectionStatus(); renderLibrary(); }, 'purchase/' + p.purchaseId, !eligible.length);
+    const update = () => {
+      const ids = selected.get(p.purchaseId);
+      box.firstChild.checked = eligible.length > 0 && eligible.every(i => ids?.has(i.itemId));
+      box.firstChild.indeterminate = !box.firstChild.checked && eligible.some(i => ids?.has(i.itemId));
+    };
+    const details = disclosure((p.title ?? 'Fanatical purchase') + ' · ' + availability[availabilityOf(p)], 'p/' + p.purchaseId, list,
+      () => pageList(list, 'titles/' + p.purchaseId, items, 16, i => titleRow(p, i, update)));
+    update();
+    return make('div', { className: 'dl-select-row' }, box, details);
+  }
+  function groupRow(g) {
+    const list = make('div', { className: 'dl-children' }), entries = g.members.flatMap(({ p, items }) => items.map(i => ({ p, i })));
+    const all = g.members.reduce((n, { p }) => n + p.items.length, 0), eligible = entries.filter(e => e.i.admitted);
+    const box = checkbox('Select ' + (entries.length === all ? 'all eligible titles in ' : 'matching titles in ') + g.title,
+      false, checked => { for (const { p, items } of g.members) choose(p, items.filter(i => i.admitted), checked); invalidate(); selectionStatus(); renderLibrary(); }, 'purchase/' + g.key, !eligible.length);
+    const update = () => {
+      const has = e => selected.get(e.p.purchaseId)?.has(e.i.itemId);
+      box.firstChild.checked = eligible.length > 0 && eligible.every(has);
+      box.firstChild.indeterminate = !box.firstChild.checked && eligible.some(has);
+    };
+    const state = ORDER.find(a => g.members.some(({ p }) => availabilityOf(p) === a)) ?? 'unread';
+    const details = disclosure(g.title + ' · ' + availability[state], 'p/' + g.key, list,
+      () => pageList(list, 'titles/' + g.key, entries, 16, e => titleRow(e.p, e.i, update)));
+    update();
+    return make('div', { className: 'dl-select-row' }, box, details);
+  }
   function renderLibrary() {
-    const rows = filtered();
+    const rows = grouped(filtered()), total = grouped((inventory?.purchases ?? []).map(p => ({ p, items: p.items }))).length;
     libraryPage = Math.min(libraryPage, Math.max(0, Math.ceil(rows.length / 12) - 1));
     const start = libraryPage * 12;
-    text('dl-inventory-status', inventory?.bound ? plural(rows.length, 'matching purchase') + ' of ' + n(inventory.purchases.length) + ' with direct-download entries.'
+    text('dl-inventory-status', inventory?.bound ? plural(rows.length, 'matching purchase') + ' of ' + n(total) + ' with direct-download entries.'
       : 'Scan your Fanatical purchases with the importer on Fanatical’s Orders page to find direct downloads.');
     const host = $('dl-purchases');
-    retain(host, () => host.replaceChildren(...rows.slice(start, start + 12).map(({ p, items }) => {
-      const list = make('div', { className: 'dl-children' }), eligible = items.filter(i => i.admitted);
-      const box = checkbox('Select ' + (items.length === p.items.length ? 'all eligible titles in ' : 'matching titles in ') + (p.title ?? 'purchase'),
-        false, checked => { choose(p, eligible, checked); invalidate(); selectionStatus(); renderLibrary(); }, 'purchase/' + p.purchaseId, !eligible.length);
-      const update = () => {
-        const ids = selected.get(p.purchaseId);
-        box.firstChild.checked = eligible.length > 0 && eligible.every(i => ids?.has(i.itemId));
-        box.firstChild.indeterminate = !box.firstChild.checked && eligible.some(i => ids?.has(i.itemId));
-      };
-      const details = disclosure((p.title ?? 'Fanatical purchase') + ' · ' + availability[availabilityOf(p)], 'p/' + p.purchaseId, list,
-        () => pageList(list, 'titles/' + p.purchaseId, items, 16, i => titleRow(p, i, update)));
-      update();
-      return make('div', { className: 'dl-select-row' }, box, details);
-    })));
+    retain(host, () => host.replaceChildren(...rows.slice(start, start + 12).map(row => row.members ? groupRow(row) : purchaseRow(row))));
     pager($('dl-purchase-pages'), libraryPage, start + 12 < rows.length, page => { libraryPage = page; renderLibrary(); });
   }
 
@@ -263,6 +293,7 @@
         const items = p.items.filter(i => !title || i.itemId === title);
         choose(p, items, true);
         open.add('p/' + id);
+        if (p.group?.key) open.add('p/' + p.group.key);
         if (title) open.add(keyOf(id, title));
         if (items.some(i => i.admitted)) {
           if (p.detailsLoadedAt) await buildPlan();
