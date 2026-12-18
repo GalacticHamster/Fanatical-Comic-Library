@@ -29,7 +29,7 @@ Every difference a person can see, with its reason (each source difference is al
 | Account not identified: confirm the account | Fanatical did not confirm the account or its email is not verified: check the connection | Fanatical identifies the account from the session; unverified email is the provider's download gate |
 | Guarded preview wording (validation builds only) | You can review download plans. This version does not request Fanatical download links yet | Shown only when link requests are switched off (`LINK_REQUESTS`) |
 | Presets include Python backup tool compatible | Not offered | It reproduces a Humble-specific tool |
-| One row per purchase | Directly bought pick-and-mix products of one order and offer are one expandable row named after the offer; each title is still selected, planned, filed and recorded under its own purchase | Fanatical sells pick-and-mix offers as separately listed products |
+| A purchase is a bundle | A pick-and-mix offer is a purchase too: the products chosen in it, in one order | Fanatical lists pick-and-mix choices as directly bought products |
 | Omit the Humble bundle prefix | Hidden | Fanatical names have no Humble prefix |
 | Content types: Books, Comics, Audiobooks, Games, Software, Videos | Also Audio, with its own format group (it wraps to its own row, as HB's groups do when they do not fit) | Fanatical sells music and sound effects |
 | — | File labels: Archive of all editions; archives listed but not selected by default | Fanatical's "All" archives (decision D2) |
@@ -203,15 +203,23 @@ fixture, apart from admission (refunded or removed products are not accessible).
   items; a purchase left without items is not listed. This needs no order read. A key product that lists
   downloads (extras) stays an item, and products the scan has no key evidence for stay listed until a
   read decides.
-- **Listing after a read (presentation only):** a product the read found without any download is left
-  out of the list, and a purchase left without products is not listed. Directly bought products that
-  Fanatical's order detail lists under a pick-and-mix offer (`pickAndMix`, the offer's name) are shown
-  together under that offer when they belong to the same order: the group key is the order reference and
-  the offer name, so two offers bought in one checkout stay apart and the same offer bought in another
-  order is another group. Two purchases of the same offer in one checkout cannot be told apart and are
-  shown as one group. Grouping changes only the list: each product keeps its purchase identity, file
-  keys, folder, history, backup results and identical-purchase comparison, and the saved library and
-  Galactic Library sharing are unchanged. Products are grouped once their order has been read.
+- **Pick-and-mix offers:** the library scan records, on each directly bought product's purchase origin,
+  the pick-and-mix offer Fanatical's order detail names it under (`pickAndMix`), or `''` for a product
+  bought on its own. It is purchase metadata: kept by later scans, backups and restores, and not sent
+  to Galactic Library. The manager treats an offer as a purchase, as a bundle: `purchaseId =
+  <purchaseRef>:offer-<hash of the offer name>`, titled with the offer's name, with its products as
+  items, so it is one expandable purchase and its files go to one bundle-style folder. Two offers bought
+  in one checkout are two purchases; the same offer bought in another order is another purchase; two
+  purchases of the same offer in one checkout cannot be told apart and are one. A product keeps the file
+  keys it had as a purchase of its own (`fanatical:<product ID>:<hash(purchaseRef:product ID | download
+  ID | file ID)>`), so download history, backup results and recorded paths stay with it; files
+  downloaded before keep their saved paths.
+- **Existing libraries:** a library saved before offers were recorded has products with no
+  `pickAndMix`. The next Import new purchases (Quick update) reads those orders again, up to 50 per
+  update, and the offers appear; nothing is cleared or reset. Until then such products are their own
+  purchases.
+- **Listing after a read:** a product the read found without any download is left out of the list, and
+  a purchase left without products is not listed.
 - **Page functions:** `readOrderInPage` and `requestLinkInPage` run in Fanatical's page (MAIN world). The
   session token stays there. They return allowlisted fields, the result of a bounded request (20 s),
   and `SHA-256("fanatical-account:" + provider user ID)` as the account digest. A key is tested for
