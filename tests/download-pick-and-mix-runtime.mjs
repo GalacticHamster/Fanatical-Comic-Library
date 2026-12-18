@@ -29,7 +29,7 @@ const ORDERS = [
 ];
 const site = await syntheticFanatical(ORDERS);
 const browser = await launch({firefox, files: await testPackage({firefox, origin: site.origin, ...(fresh ? {} : {archive: archive('rc1')})})});
-const {open, run, dl, until, click, textOf, grant} = browser;
+const {open, run, dl, until, click, textOf, grant, value} = browser;
 const rows = () => run('manager', 'return [...document.querySelectorAll("#dl-purchases > .dl-select-row > details > summary")].map(s => s.textContent.split(" · ")[0]);');
 const listed = () => until('the purchase list', async () => { const r = await rows(); return r.length ? r : null; }, 300);
 async function manager() {
@@ -41,14 +41,16 @@ async function orders() {
   await until('the importer panel', () => run('fanatical', 'return Boolean(document.querySelector("#fanatical-library-importer [data-import-mode=new]"));'), 300);
 }
 // The importer's "Import new purchases", as a person uses it; returns the order details it read.
-async function importNew() {
+// The one-time update notice: its text when shown, null when hidden.
+const notice = () => run('manager', 'const n = document.getElementById("dl-library-update"); return n && !n.hidden && n.getClientRects().length ? n.textContent : null;');
+async function importNew({partial = false} = {}) {
   await orders();
   const before = site.seen.orders;
   await run('fanatical', 'document.querySelector("#fanatical-library-importer [data-import-mode=new]").click(); return true;');
   await until('the scan starts', () => run('fanatical', 'return document.querySelector("#fanatical-library-importer [data-import-mode=new]").disabled;'), 100).catch(() => {});
   await until('the scan finishes', () => run('fanatical', 'return !document.querySelector("#fanatical-library-importer [data-import-mode=new]").disabled;'), 600);
   const status = await run('fanatical', 'return document.querySelector("#fanatical-library-importer output")?.textContent ?? "";');
-  assert.doesNotMatch(status, /failed/iu, status);
+  if (!partial) assert.doesNotMatch(status, /failed/iu, status);
   return site.seen.orders - before;
 }
 // Prepare download plan for the whole library, as from Select content (it reads unread purchases).
@@ -70,6 +72,8 @@ try {
     const first = await rows();
     assert.deepEqual([...first].sort(), ['Synthetic Comic Bundle', 'Synthetic Standalone Book', GN, NOVEL].sort(), JSON.stringify(first));
     log('a fresh installation lists each pick-and-mix offer as one purchase after its first scan, before any file check: ' + JSON.stringify(first));
+    assert.equal(await notice(), null, 'a fresh library needs no update notice');
+    log('a fresh, fully scanned library shows no update notice');
   } else {
     // ---------------------------------------------------------------- candidate 1: files read, one title downloaded
     await prepare();
@@ -93,10 +97,39 @@ try {
 
     // ---------------------------------------------------------------- this build
     await browser.upgrade(await testPackage({firefox, origin: site.origin}));
+    const opened = site.seen.orders;
     await manager();
-    const reads = await importNew();
-    assert.equal(reads, 2, 'Import new purchases read only the two orders with directly bought products: ' + reads);
-    log('after the update, one Import new purchases read the 2 orders whose directly bought products had no recorded offer (the bundle order was not read)');
+    const shown = await until('the update notice', notice, 300);
+    assert.match(shown, /2 orders/u); assert.match(shown, /Import new purchases/u); assert.match(shown, /download history/u);
+    // PM_SCREENSHOT=<file.png>: keep a picture of the notice for review.
+    if (process.env.PM_SCREENSHOT) (await import('node:fs')).writeFileSync(process.env.PM_SCREENSHOT, await browser.screenshot('manager'));
+    await pause(1500);
+    assert.equal(site.seen.orders, opened, 'opening the manager reads no order');
+    log('after the update, the manager shows the one-time library update notice for 2 orders and reads nothing by itself');
+    // The notice's action opens Fanatical's Orders page, where Import new purchases runs.
+    const ordersPages = async () => {
+      if (!firefox) return (await browser.driver.send('Target.getTargets')).targetInfos.filter(t => t.type === 'page' && t.url.startsWith(site.origin + '/en/orders')).length;
+      const current = value(await browser.driver.send('WebDriver:GetWindowHandle')); let n = 0;
+      for (const h of value(await browser.driver.send('WebDriver:GetWindowHandles'))) { await browser.driver.send('WebDriver:SwitchToWindow', {handle: h, focus: false}); if (value(await browser.driver.send('WebDriver:GetCurrentURL')).startsWith(site.origin + '/en/orders')) n++; }
+      await browser.driver.send('WebDriver:SwitchToWindow', {handle: current, focus: false}); return n;
+    };
+    const pagesBefore = await ordersPages();
+    await click('manager', '#dl-library-update-open');
+    await until('the Orders page opens', async () => (await ordersPages()) > pagesBefore, 100);
+    log('Open Fanatical Orders opens the Orders page with its Import new purchases');
+    // An interrupted import: one order cannot be read; the notice stays and counts what remains.
+    const gnOrder = ORDERS[1]._id;
+    site.failOrders = new Set([gnOrder]);
+    await importNew({partial: true});
+    site.failOrders = new Set();
+    await manager();
+    const remaining = await until('the notice after a partial import', async () => { const t = await notice(); return t && /1 order\b/u.test(t) ? t : null; }, 300);
+    assert.ok(remaining && (await listed()).includes('Synthetic Novel One'), 'the unread order\'s titles are still separate');
+    log('an import that could not read one order leaves the notice for that 1 order, and its titles still separate');
+    await importNew();
+    await manager();
+    await until('the notice disappears', async () => (await notice()) === null, 300);
+    log('the next Import new purchases completes the update and the notice disappears');
   }
   await manager();
   await until('the grouped list', async () => (await rows()).includes(GN), 300);
@@ -138,6 +171,7 @@ try {
   const again = await importNew();
   await manager();
   assert.deepEqual((await listed()).sort(), [...shown].sort(), 'after a later scan');
+  assert.equal(await notice(), null, 'no notice after a restart and a later import');
   log(`the grouping persists across a background restart, the manager reopening and a later Import new purchases (${again} order details read, as any Quick update reads orders with sparse summaries)`);
   assert.deepEqual(site.seen.forbidden, []);
   console.log(`Installed ${name} pick-and-mix checks passed.`);

@@ -102,3 +102,18 @@ test('after a read, a product Fanatical lists without downloads is not listed; a
   assert.ok(!listed.some(p => p.title === 'Synthetic Game Pick and Mix'), 'checked keys without downloads are gone');
   assert.ok(listed.some(p => p.purchaseId === own(EXTRAS, EXTRAS.items[0])), 'a key product with extras stays');
 });
+
+test('the manager reports the orders a library import still has to read for their offers; none for a current library', async () => {
+  const fresh = await background({orders: ORDERS, state: await importerState(ORDERS)});
+  assert.equal((await fresh.request('inventory')).libraryUpdate.orders, 0, 'a library saved with offers needs no update');
+  const state = await importerState(ORDERS, {withoutOffers: true});
+  const old = await background({orders: ORDERS, state});
+  const direct = new Set(state.fanaticalLibraryItems.flatMap(i => i.purchaseOrigins.filter(o => o.bundle.sourceItemId === i.sourceItemId).map(o => o.purchaseRef)));
+  assert.equal((await old.request('inventory')).libraryUpdate.orders, direct.size, 'every order with directly bought products');
+  assert.ok(!direct.has(purchaseRef(COMICS._id)), 'an order of bundles only needs no update');
+  // An import that read one of those orders: the count follows the saved library.
+  const current = (await importerState(ORDERS)).fanaticalLibraryItems, ebooks = purchaseRef(EBOOKS._id);
+  await old.area.set({fanaticalLibraryItems: state.fanaticalLibraryItems.map(i => i.purchaseOrigins.some(o => o.purchaseRef === ebooks) ? current.find(c => c.sourceItemId === i.sourceItemId) : i)});
+  assert.equal((await old.request('inventory')).libraryUpdate.orders, direct.size - 1);
+  assert.equal(old.pages[7]?.page.requests?.length ?? 0, 0, 'opening the manager reads no order');
+});

@@ -61,6 +61,8 @@ export async function syntheticFanatical(orders, {slowSize = 640 * 1024, users =
       res.writeHead(200, {'Content-Type': 'application/json', 'x-total-count': String(rows.length)}); res.end(JSON.stringify(rows)); return;
     }
     let m = /^\/api\/user\/orders\/([0-9a-f]{24})$/u.exec(url.pathname);
+    // site.failOrders: order IDs whose detail is answered with HTTP 503 (an interrupted read).
+    if (m && site.failOrders?.has(m[1])) { seen.orders++; res.writeHead(503, {'Content-Type': 'application/json'}); res.end('{}'); return; }
     if (m) { seen.orders++; const o = site.orders.find(x => x._id === m[1]); res.writeHead(owner && o ? 200 : req.headers.authorization ? 404 : 401, {'Content-Type': 'application/json'}); res.end(JSON.stringify(owner && o ? detail(o) : {})); return; }
     m = /^\/api\/user\/download\/([0-9a-f]{24})\/([0-9a-f]{24})$/u.exec(url.pathname);
     if (m) { seen.links++; const f = files.get(m[2]); res.writeHead(owner && f ? 200 : 403, {'Content-Type': 'application/json'}); res.end(JSON.stringify(owner && f ? {signedGetUrl: `${site.origin}/files/${encodeURIComponent(f.fileName)}?token=SYNTHETIC-LINK`, key: f.path} : {})); return; }
