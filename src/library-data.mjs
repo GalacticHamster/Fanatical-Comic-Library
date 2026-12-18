@@ -85,7 +85,9 @@ function purchaseOrigins(value,strict=false){
       ...(origin.streaming ? { streaming: true } : {}),
       ...(Array.isArray(origin.drm) && origin.drm.length ? { drm: safeList(origin.drm) } : {}),
       ...(Array.isArray(origin.platforms) && origin.platforms.length ? { platforms: safeList(origin.platforms) } : {}),
-      ...(Array.isArray(origin.formats) ? { formats: safeList(origin.formats) } : {})
+      ...(Array.isArray(origin.formats) ? { formats: safeList(origin.formats) } : {}),
+      // The pick-and-mix offer a directly bought product was chosen in ('' when bought on its own).
+      ...(typeof origin.pickAndMix === 'string' ? { pickAndMix: safeText(origin.pickAndMix, 120) } : {})
     };
   });
 }

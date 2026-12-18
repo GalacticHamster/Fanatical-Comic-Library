@@ -143,8 +143,11 @@ async function importPurchases({ fullScan = false, profileLabel='', confirmed=fa
   let stage='injection',pageDiagnostic={};
   try {
   // A later batch of a Full scan skips only the orders already verified in that pass.
-  const knownOrderFingerprints = batch&&!fullScan ? batch.known : Array.isArray(stored[STORAGE_ORDER_FINGERPRINTS]) ? stored[STORAGE_ORDER_FINGERPRINTS] : [];
-  const scanHistoryMissing = !fullScan && knownOrderFingerprints.length === 0 && (stored[STORAGE_ITEMS]?.length ?? 0) > 0;
+  // A Quick update reads again, once, orders whose directly bought products were saved before their
+  // pick-and-mix offer was recorded (up to 50 orders per update), so existing libraries learn it.
+  const offerPending=batch||fullScan?new Set():new Set([...new Set((stored[STORAGE_ITEMS]??[]).flatMap(item=>(item?.purchaseOrigins??[]).filter(o=>o?.bundle?.sourceItemId===item.sourceItemId&&typeof o.pickAndMix!=='string').map(o=>o.purchaseRef)))].filter(fp=>typeof fp==='string'&&/^[a-f0-9]{64}$/u.test(fp)).sort().slice(0,50));
+  const knownOrderFingerprints = batch&&!fullScan ? batch.known : (Array.isArray(stored[STORAGE_ORDER_FINGERPRINTS]) ? stored[STORAGE_ORDER_FINGERPRINTS] : []).filter(fp=>!offerPending.has(fp));
+  const scanHistoryMissing = !fullScan && (batch ? knownOrderFingerprints : Array.isArray(stored[STORAGE_ORDER_FINGERPRINTS]) ? stored[STORAGE_ORDER_FINGERPRINTS] : []).length === 0 && (stored[STORAGE_ITEMS]?.length ?? 0) > 0;
   const accountOrderFingerprints=[...new Set([...knownOrderFingerprints,...[...(stored[STORAGE_ITEMS]??[]),...(stored.fanaticalHistoricalItems??[]).map(entry=>entry.item)].flatMap(item=>(item?.purchaseOrigins??[]).map(origin=>origin.purchaseRef))].filter(fp=>typeof fp==='string'&&/^[a-f0-9]{64}$/u.test(fp)))].slice(0,100000);
   if(!accountOrderFingerprints.length&&((stored[STORAGE_ITEMS]?.length??0)+(stored.fanaticalHistoricalItems?.length??0)>0)&&!confirmed){
     throw Object.assign(new Error(SCAN_FAILURES['account-attribution-required']),{scanDiagnostic:scanReport({code:'account-attribution-required',diagnostic:{stage:'account'},requestedFull,actualFull:fullScan,localAccountConfirmed:true})});

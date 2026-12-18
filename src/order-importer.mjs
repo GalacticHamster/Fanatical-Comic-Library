@@ -256,6 +256,9 @@ export async function importFanaticalOrdersInPage({ fullScan = false, knownOrder
         bundle: { sourceItemId: safeIdInPage(parent?._id), title: safeTextInPage(parent?.name), ...(safeTextInPage(parent?.slug, 300) ? { slug: safeTextInPage(parent.slug, 300) } : {}) },
         purchaseDate: safeDateInPage(order?.date),
         quantity: 1,
+        // A directly bought product (its own parent) names the pick-and-mix offer it was chosen in, or
+        // '' when it was bought on its own; read from the order detail, never from a summary.
+        ...(safeIdInPage(parent?._id) === sourceItemId ? { pickAndMix: typeof leaf?.pickAndMix === 'string' ? safeTextInPage(leaf.pickAndMix, 120) : '' } : {}),
         ...(safeTextInPage(leaf?.delivery) ? { delivery: safeTextInPage(leaf.delivery) } : {}),
         ...(leaf?.streaming ? { streaming: true } : {}),
         ...(hasDownloads || formats.length > 0 ? { formats } : {})
