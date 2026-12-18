@@ -8,6 +8,8 @@
 - Comics in Fanatical's comic bundles are filed and filtered as comics once their order is read, as Fanatical lists them, even though the saved library keeps them as books.
 - Identical repeat purchases of a bundle are downloaded once by default, keeping the copy you already downloaded so that Fanatical's updated files and repairs reach it. Backup checks can repair missing or damaged files, and a download history can be exported and imported between browsers of the same account.
 
+Uses Fanatical acquisition revision fanatical-v1-7b885e18f335a7c6.
+
 The Download Manager is off on fresh installations and upgrades. The browser asks for the optional download permission only when you start your first reviewed plan. Saved purchases, accounts, corrections, preferences and purchase sharing with Galactic Library do not need the beta or this permission and are unchanged.
 
 ## 1.0.7
