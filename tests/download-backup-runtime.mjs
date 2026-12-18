@@ -165,28 +165,27 @@ try {
   const update = await phase('update-plan', {label: 'Backup Drive'});
   const want = {'O1 broken.epub': ['failed-before', true], 'O1 review.epub': ['queued', false], 'O4 other.epub': ['missing', true], 'O1 atlas.epub': ['changed', true],
     'O1 prose.epub': ['satisfied', false], 'O1 notes.pdf': ['satisfied', false], 'O1 big.epub': ['satisfied', false], 'O4 comic 1.cbz': ['uncertain', false],
-    // Inherited from HB 1.2.0 (reproduced against HB's own background): in the shared undated folder the
-    // downloaded bundle's files are confirmed only as content shared with the identical repeat purchase.
-    // They need review; the repeat purchase, never downloaded, has no claim on shared content, so its
-    // files are planned as new.
+    // In the shared undated folder the downloaded bundle's files are confirmed as content shared with the
+    // identical repeat purchase. That content counts as present for the purchase that downloaded it, so
+    // the downloaded purchase is kept and the never-downloaded repeat purchase is skipped as its copy.
     'O2 comic 1.cbz': ['uncertain', false], 'O2 comic 2.cbz': ['accepted-copy', false], 'O2 Soundtrack_MP3.zip': ['uncertain', false],
-    'O3 comic 1.cbz': ['not-recorded', true], 'O3 Soundtrack_MP3.zip': ['not-recorded', true], 'O3 comic 2.cbz': ['uncertain', false]};
+    'O3 comic 1.cbz': ['identical-bundle-copy', false], 'O3 Soundtrack_MP3.zip': ['identical-bundle-copy', false], 'O3 comic 2.cbz': ['identical-bundle-copy', false]};
   console.log('UPDATE ' + JSON.stringify(update.status) + '\nPREVIOUS ' + JSON.stringify(update.previous) + '\nDUPLICATES ' + JSON.stringify(update.duplicates));
   for (const [k, v] of Object.entries(want)) assert.deepEqual(update.status[k], v, k + ': ' + JSON.stringify(update.status));
-  assert.deepEqual(update.duplicates, [], 'no identical-bundle skip: the downloaded copy has nothing planned');
+  assert.deepEqual(update.duplicates, [['O3', 'O2', 'verified-backup']], 'the repeat purchase is skipped as a copy of the downloaded one, by the checked folder');
   log('Update planned: a repair of the file confirmed missing, the re-uploaded atlas and a retry of the failed transfer; a transfer awaiting review, verified copies and the other bundle’s equivalent comic are not chosen');
-  log('as in HB 1.2.0, the identical repeat purchase’s files are planned as new because the downloaded copies in the shared folder are only confirmed as shared content (recorded for review)');
+  log('the identical repeat purchase is skipped: the downloaded copies in the shared folder count for the purchase that downloaded them');
   const transfersBefore = site.seen.transfers.length, completedBefore = restored.completed;
   await click('manager', '#dl-start');
-  await phase('completed', {completed: completedBefore + 5});
+  await phase('completed', {completed: completedBefore + 3});
   const fetched = site.seen.transfers.slice(transfersBefore).map(t => t.name).sort();
-  assert.deepEqual(fetched, ['Soundtrack_MP3.zip', 'atlas.epub', 'broken.epub', 'comic 1.cbz', 'other.epub']);
+  assert.deepEqual(fetched, ['atlas.epub', 'broken.epub', 'other.epub']);
   const files2 = await walk(join(browser.downloads, 'Fanatical Library'));
   const sizeOf = async n => Promise.all(files2.filter(p => p.split(/[\\/]/u).at(-1).replace(/ ?\(\d+\)(?=\.[^.]+$)/u, '') === n).map(async p => (await stat(p)).size));
   assert.deepEqual((await sizeOf('atlas.epub')).sort(), [2500, 2600], 'the updated atlas was kept beside the old one');
   assert.ok((await sizeOf('broken.epub')).includes(1300), 'the retried file has the listed size');
   assert.deepEqual(await fingerprint(backup), before, 'the checked folder is unchanged');
-  log('the update downloaded exactly the five planned files as new copies in the download folder; the checked folder was not written to');
+  log('the update downloaded exactly the three planned files as new copies in the download folder; the checked folder was not written to');
 
   // ------------------------------------------------------------ portable history
   await phase('export');
