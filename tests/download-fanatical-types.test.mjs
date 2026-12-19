@@ -52,3 +52,41 @@ test('negative control: the same collection typed as books by Fanatical stays in
   assert.deepEqual(folders(plan), ['Fanatical Library/Mixed media']);
 });
 
+
+// A title corrected in Options (Library, classification), as library-data.mjs setMediaOverride saves it.
+const corrected = (state, kind = 'comic') => { for (const i of state.fanaticalLibraryItems) Object.assign(i, {automaticMediaType: i.mediaType, mediaType: kind, manualMediaType: kind}); return state; };
+const ebookIds = b => b.request('inventory', {}).then(inv => inv.purchases.map(p => p.purchaseId));
+
+test('a title corrected in Options keeps its type over the type Fanatical lists, as HB keeps media overrides', async () => {
+  // As observed 2026-12-19: the titles of a "Build your own Graphic Novels" pick-and-mix offer are typed
+  // "book" by Fanatical (type and display_type) and ship EPUB and PDF editions, so they file as Books.
+  const b = await background({orders: [EBOOKS], state: corrected(saved([EBOOKS]))});
+  await checked(b);
+  const inv = copy(await b.request('inventory', {}));
+  for (const p of inv.purchases) assert.deepEqual(p.contentTypes, ['comic'], p.title);
+  const plan = copy(await b.request('plan', {purchaseIds: await ebookIds(b), policy: {mode: 'all'}, ...ask}));
+  assert.ok(plan.entries.length > 0);
+  assert.deepEqual(folders(plan), ['Fanatical Library/Comics']);
+  assert.ok(plan.entries.every(e => e.contentType === 'comic'), 'the files carry the corrected type');
+  // Reset to automatic: Fanatical's type decides again.
+  const reset = await background({orders: [EBOOKS], state: saved([EBOOKS])});
+  await checked(reset);
+  assert.deepEqual(folders(copy(await reset.request('plan', {purchaseIds: await ebookIds(reset), policy: {mode: 'all'}, ...ask}))), ['Fanatical Library/Books']);
+});
+
+test('a correction never moves a purchase that already has a download folder, and starts nothing', async () => {
+  const b = await background({orders: [EBOOKS], state: saved([EBOOKS])});
+  await checked(b);
+  const ids = await ebookIds(b);
+  const plan = copy(await b.request('plan', {purchaseIds: ids, policy: {}, ...ask}));
+  await b.request('enqueue', {purchaseIds: ids, policy: {}, fileKeys: plan.entries.filter(e => e.include).map(e => e.fileKey), stamp: plan.stamp, ...ask});
+  const targets = Object.fromEntries(plan.entries.map(e => [e.fileKey, e.target]));
+  assert.ok(Object.values(targets).every(t => t.startsWith('Fanatical Library/Books/')));
+  // The person corrects the titles afterwards; a later read of the order follows.
+  await b.area.set({fanaticalLibraryItems: corrected(copy(b.area.data)).fanaticalLibraryItems});
+  await b.request('discover', {mode: 'all', expectedAccount: ACCOUNT}); await b.discovered();
+  for (const p of copy(await b.request('inventory', {})).purchases) assert.deepEqual(p.contentTypes, ['comic'], 'the manager shows the correction');
+  const again = copy(await b.request('plan', {purchaseIds: ids, policy: {mode: 'all'}, ...ask}));
+  for (const e of again.entries) if (targets[e.fileKey]) assert.equal(e.target, targets[e.fileKey], 'the recorded folder is kept');
+  assert.equal(b.downloads.calls.filter(c => c.op === 'download').length, 0, 'no transfer starts');
+});

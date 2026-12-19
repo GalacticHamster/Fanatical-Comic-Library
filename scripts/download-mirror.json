@@ -5,7 +5,7 @@
   "reference": {
     "repository": "Humble Library (HB)",
     "tag": "v1.2.1",
-    "commit": "2d95b21336bcb2e94882abc7a81a8d27cb107458"
+    "commit": "bad8c1fdd4b0e2044beccab1ac19d5bacb5d4ce2"
   },
   "files": [
     {
@@ -29,7 +29,7 @@
     {
       "path": "src/download-core.js",
       "source": "download-core.js",
-      "sourceSha256": "edcd05922b401ebcdcbd6ce1d587418dc8544abe95b15318c957285adddf2edd",
+      "sourceSha256": "3490343893d697711d8237143028ea94cd8c097820400d3e04d8d36263cb53ff",
       "differences": [
         {
           "reason": "Fanatical audio products (music, sound effects) are a content type of their own.",
@@ -654,7 +654,7 @@
     {
       "path": "tests/download-core.test.mjs",
       "source": "tests/download-core.test.mjs",
-      "sourceSha256": "bc9dce23f8d183c925a23942743fdbdcb59a7300d1f9744a37e173c5b7f99987",
+      "sourceSha256": "5913e76bc969c1e6801ef49a6e7efb5bdde2cdeebec608e5978fb5d7c3de7d42",
       "differences": [
         {
           "reason": "FAN keeps extension sources in src/, so tests load the copied modules from there.",

@@ -364,6 +364,9 @@ Found with real purchases and corrected; the shared-code corrections are HB 1.2.
 
 - Other Fanatical link hosts: only the London host was observed (one account, one region). Another host
   fails safely as `incompatible`; it is added only from observation.
+- Destination: as in HB, files go only under the browser's download directory. The README documents
+  redirecting the `Fanatical Library` folder with an NTFS directory junction (validated with a real
+  Chrome library of 170 files, 2026-12-18).
 
 ### Recorded behaviors inherited from HB (no FAN difference)
 

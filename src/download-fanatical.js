@@ -228,7 +228,10 @@
         // A product the scan recorded as a key (key status) with no downloadable format is an entitlement
         // redeemed elsewhere, not a download, as Humble Library counts key entitlements apart from its items.
         if (keyOnly(item)) { p.otherEntitlements++; continue; }
-        p.items.push({ itemId, title: text(item.title) || 'Untitled item', contentType: CONTENT[item.mediaType] ?? 'unknown', admitted: true });
+        // classifiedBy 'user': the title's classification was corrected in Options (manualMediaType); it
+        // decides the title's type here, as Humble Library's media overrides decide it in HB's manager.
+        const manual = typeof item.manualMediaType === 'string' && Object.hasOwn(CONTENT, item.manualMediaType) && item.mediaType === item.manualMediaType;
+        p.items.push({ itemId, title: text(item.title) || 'Untitled item', contentType: CONTENT[item.mediaType] ?? 'unknown', admitted: true, ...(manual ? { classifiedBy: 'user' } : {}) });
       }
     }
     return { accountId, scope: { account: savedDigest(state, accountId) },
@@ -304,7 +307,8 @@
       else resolution = 'verified';
       const produced = [];
       if (resolution === 'verified') {
-        const contentType = contentTypeOf(p);
+        // A title corrected in Options keeps that type for its files; otherwise the order's type decides.
+        const contentType = inv.classifiedBy === 'user' ? inv.contentType : contentTypeOf(p);
         for (const entry of p.downloads) {
           if (entry.sample) continue; // never offered by Fanatical
           if (!entry.id) { problems.push('invalid-download'); continue; }
@@ -459,13 +463,14 @@
   // The saved library keeps comics as books (Fanatical Library's identity kind, shared with Galactic
   // Library). An order Fanatical returned names each product's own type, and the files read from it carry
   // that type: once observed, it decides the item's type for the manager's filters and folders. Without an
-  // observation (an unread purchase, a game without files) the saved type stays.
+  // observation (an unread purchase, a game without files) the saved type stays. A title corrected in
+  // Options (classifiedBy 'user') always keeps the corrected type.
   function observedPurchase(purchase, observed) {
     if (!object(purchase) || !Array.isArray(purchase.items) || !(observed instanceof Map) || !observed.size) return purchase;
     let changed = false;
     const items = purchase.items.map(i => {
       const type = observed.get(i.itemId);
-      if (!Object.hasOwn(CONTENT, type ?? '') || type === i.contentType) return i;
+      if (i.classifiedBy === 'user' || !Object.hasOwn(CONTENT, type ?? '') || type === i.contentType) return i;
       changed = true; return { ...i, contentType: type };
     });
     if (!changed) return purchase;

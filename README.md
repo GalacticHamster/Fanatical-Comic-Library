@@ -62,6 +62,46 @@ Starting a plan requests a short-lived link for each selected file in the
 signed-in Fanatical tab, and the browser downloads it from Fanatical's delivery
 service. See the [Download Manager design](docs/download-management.md).
 
+**Books or comics.** The manager files and filters each title by the type Fanatical lists for it
+in your order. Fanatical lists the titles of comic bundles as comics, but lists some graphic-novel
+titles, such as those of a "Build your own Graphic Novels" pick-and-mix offer, as books. To file
+such a title as a comic, change its classification in Options (Library, the title's
+classification); the manager uses your choice for that title. A purchase that already has a
+download folder keeps it, so files already downloaded are never moved or downloaded again.
+
+### Where downloads are saved
+
+Browsers let an extension save files only inside the browser's own download directory, the folder
+set in the browser's settings. The manager saves everything in a **Fanatical Library** folder there
+and cannot choose another drive or folder; it never reads or changes the browser's setting, and
+checking a backup folder does not change where downloads go. Choosing any destination folder in the
+manager is a possible later improvement.
+
+To keep the library on another drive on Windows without moving the browser's other downloads,
+replace the **Fanatical Library** folder with an NTFS directory junction to a folder on that drive.
+The browser still saves to `Downloads\Fanatical Library\…`; Windows stores the files on the other
+drive. Only that folder is redirected: the browser's download location and every other download are
+unchanged, and recorded paths, history and backup checks stay valid.
+
+1. Let running downloads finish, then close the Download Manager.
+2. Create the target folder, for example `D:\Fanatical Library`. If `Downloads\Fanatical Library`
+   already exists, move everything in it to the target, keeping its folders, and delete the then
+   empty folder.
+3. In **Command Prompt** (`mklink` is a Command Prompt command, not a PowerShell one), run, with
+   your own download directory if it is not `Downloads`:
+
+   ```
+   mklink /J "%USERPROFILE%\Downloads\Fanatical Library" "D:\Fanatical Library"
+   ```
+
+4. Open the Download Manager and continue. Free space is that of the target drive.
+
+The target must be a folder on a local drive; a junction cannot point to a network share. To undo,
+remove the junction with `rmdir "%USERPROFILE%\Downloads\Fanatical Library"` (without `/s`): that
+removes the link and keeps the files on the target drive. Do not delete the junction folder's
+contents, which are the files on the target drive. A symbolic link may work the same way on macOS
+and Linux; that has not been tested.
+
 ## Matching policy
 
 Owned accepts an unambiguous local purchase despite punctuation, spacing, volume-abbreviation or trailing book-format differences. Articles, Roman numerals, preview labels and meaningful symbols are retained for that comparison; conflicting identifiers/authors, numbered units and edition wording still prevent a weak title from proving ownership. Product IDs and compatible validated identifiers remain stronger evidence.
