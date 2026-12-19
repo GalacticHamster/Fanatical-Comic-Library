@@ -488,6 +488,20 @@
     if (!(url instanceof URL) || url.protocol !== 'https:' || url.port !== '' || url.username || url.password) return false;
     return LINK_REQUESTS.hosts.some(h => url.hostname === h || url.hostname.endsWith('.' + h));
   }
+  // Whether a signed link's object key ("uploads/<md5>.<name>") names the saved file. The saved name is
+  // Fanatical's file name as admit() read it from the order (the md5 prefix removed) after the same
+  // sanitizing every saved name gets (download-paths.js fileName), which collapses runs of spaces:
+  // Fanatical leaves two spaces where it removed a character such as "&". The key is compared in that
+  // same form.
+  function keyNamesFile(key, file) {
+    const name = file?.fileName;
+    if (typeof key !== 'string' || typeof name !== 'string' || !name) return false;
+    if (key === name || key.endsWith('.' + name)) return true;
+    const last = key.split(/[\\/]/u).at(-1) ?? '', md5 = file.checksums?.md5;
+    const raw = md5 && last.toLowerCase().startsWith(md5 + '.') ? last.slice(md5.length + 1) : last;
+    const P = global.LibraryDownloadPaths;
+    return Boolean(raw && P) && P.fileName(raw) === name;
+  }
   // The only link request path: one file of one order.
   function linkPath(orderId, fileId) {
     if (!OBJECT_ID.test(orderId ?? '') || !OBJECT_ID.test(fileId ?? '')) throw Error('Invalid download link request.');
@@ -517,14 +531,15 @@
         let url;
         try { url = new URL(reply.url); } catch { return fail('incompatible'); }
         if (!allowUrl(url)) return fail('incompatible');
-        // The provider's object key names the file; a different file is never accepted.
-        const name = item.file.fileName, key = typeof reply.key === 'string' ? reply.key : '';
-        if (key && !(key === name || key.endsWith('.' + name))) return fail('incompatible');
+        // The provider's object key names the file; a different file is never accepted. Only that file
+        // is held: the link was refused, not Fanatical's replies in general.
+        const key = typeof reply.key === 'string' ? reply.key : '';
+        if (key && !keyNamesFile(key, item.file)) return fail('link-mismatch');
         return { ok: true, url: url.href };
       }
     };
   }
 
   global.FanaticalDownloads = Object.freeze({ PROVIDER, ROOT, ORIGIN, MANAGER_PAGE, READY, STAGES, STATE_KEYS, ACCOUNTS_KEY, LIMITS, LINK_REQUESTS, archiveMediaFormat, contentTypeOf, observedPurchase, presentedPurchase, offersPending, observedTypesOfFiles, observedTypesOfRecord, readOrderInPage, requestLinkInPage,
-    validOrderReply, inventory, sameScope, listingOrder, associate, storedAssociation, orderReference, orderAgreement, admit, registrationOf, createRemote, createReader, allowUrl, linkPath, backgroundProvider });
+    validOrderReply, inventory, sameScope, listingOrder, associate, storedAssociation, orderReference, orderAgreement, admit, registrationOf, createRemote, createReader, allowUrl, keyNamesFile, linkPath, backgroundProvider });
 })(globalThis);

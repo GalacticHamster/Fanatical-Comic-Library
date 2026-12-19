@@ -73,7 +73,7 @@
     'rate-limited': 'Fanatical asked for fewer requests. Work will continue after a pause.',
     'paused-by-request': 'Paused by you.', 'disk-full': 'The browser reported insufficient space. Free some space before resuming.',
     FILE_NO_SPACE: 'The browser reported insufficient space.', 'not-entitled': 'This file is no longer listed for the saved account.',
-    'file-missing': 'Fanatical no longer lists the file.', 'ambiguous-start': 'The browser may already have started this file. Check your folder before trying again.',
+    'file-missing': 'Fanatical no longer lists the file.', 'link-mismatch': 'Fanatical’s download link named a different file, so this file was not downloaded. Other files continue. Retry it; if it happens again, save a compatibility report in Preferences.','ambiguous-start': 'The browser may already have started this file. Check your folder before trying again.',
     'ambiguous-transfer': 'Several browser transfers could match this file. Check your folder before trying again.',
     'transfer-not-found': 'The browser no longer lists this transfer. Check your folder before trying again.',
     'size-mismatch': 'The saved file size differs from Fanatical’s listing. Verify that you received the intended file before confirming it.',

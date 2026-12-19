@@ -246,8 +246,12 @@ fixture, apart from admission (refunded or removed products are not accessible).
   saved purchase, its order reference and the associated account; the page then compares its signed-in
   account with the associated one and sends nothing for another account. A link is accepted only over
   HTTPS without credentials or a port, on the allowed host, with a provider key naming the requested
-  file. A link on any other host fails as `incompatible` and holds the queue without a transfer, so a
-  new Fanatical link host fails safely and shows as a compatibility problem. Only
+  file. The key (`uploads/<md5>.<name>`) is compared with the saved file name in the saved name's
+  sanitized form: Fanatical leaves two spaces where it removed a character such as "&" (observed
+  2026-12-18), and saved names collapse them. A key naming another file fails as `link-mismatch` for
+  that file only (Unavailable, with Retry); the rest of the queue continues. A link on any other host
+  fails as `incompatible` and holds the queue without a transfer, so a new Fanatical link host fails
+  safely and shows as a compatibility problem. Only
   `/api/user/download/{orderId}/{fileId}` is ever built.
 
 ### Observed Fanatical link behavior (2026-12-17)

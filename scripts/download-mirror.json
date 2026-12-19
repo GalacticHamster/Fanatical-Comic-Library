@@ -530,6 +530,11 @@
           "reason": "Fanatical: a library saved before pick-and-mix offers were recorded shows a notice until the one-time library import has read those orders, with an action that opens Fanatical's Orders page (the importer's Import new purchases).",
           "from": "  click('dl-open-fanatical', openFanatical);",
           "to": "  click('dl-open-fanatical', openFanatical);\n  click('dl-library-update-open', () => chrome.tabs.create({ url: inventory?.ordersUrl ?? 'https://www.fanatical.com/en/orders' }));"
+        },
+        {
+          "reason": "Fanatical: a signed link whose object key names another file holds only that file (download-fanatical.js keyNamesFile), with its own message.",
+          "from": "'file-missing': 'Fanatical no longer lists the file.', ",
+          "to": "'file-missing': 'Fanatical no longer lists the file.', 'link-mismatch': 'Fanatical’s download link named a different file, so this file was not downloaded. Other files continue. Retry it; if it happens again, save a compatibility report in Preferences.',"
         }
       ]
     },

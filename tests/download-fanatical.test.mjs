@@ -236,7 +236,7 @@ test('synthetic link requests: one file, the associated account, an allowed host
   for (const signedGetUrl of ['http://dl.synthetic.invalid/f', 'https://dl.synthetic.invalid:8443/f', 'https://user:pw@dl.synthetic.invalid/f', 'https://evil-dl.synthetic.invalid/f',
     'https://dl.synthetic.invalid.evil.example/f', 'https://www.fanatical.com/f', 'not a url'])
     assert.equal((await acquire(link({signedGetUrl}))).code, 'incompatible', signedGetUrl);
-  assert.equal((await acquire(link({key: 'ffffffffffffffffffffffffffffffff.another-file.pdf'}))).code, 'incompatible', 'a link for another file');
+  assert.equal((await acquire(link({key: 'ffffffffffffffffffffffffffffffff.another-file.pdf'}))).code, 'link-mismatch', 'a link for another file');
   assert.equal((await acquire(link(), {user: OTHER_USER})).code, 'account');
   // A tab signed in to another account sends no link request at all.
   const other = page({user: OTHER_USER, respond: () => { throw Error('no request'); }});
