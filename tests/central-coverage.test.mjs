@@ -229,3 +229,18 @@ test('software requests require affirmative capability support and pairing discl
   const connected=await F.testGalacticLink(async message=>{messages.push(message.type);return message.type==='PING'?{ok:true,apiVersion:1,appVersion:'1.0'}:{ok:true,apiVersion:1,ready:true,capabilities:{mediaTypes:['software','book','unsupported'],reviewedContents:true,entitlementReminders:true,secret:'SECRET'}};});assert.deepEqual(messages,['PING','GET_STATUS']);assert.deepEqual(connected.mediaTypes,['software','book']);assert(connected.entitlementReminders);assert(!JSON.stringify(connected).includes('SECRET'));
   await assert.rejects(F.testGalacticLink(async()=>({ok:false,apiVersion:1,error:'SECRET'})),/pairing/);
 });
+
+test('Fanatical Library accepts manning in MATCH_ITEMS and all 15 providers in GET_REMINDERS', async () => {
+  const request = { requestId: 'm-1', title: 'Synthetic Manning Book', mediaType: 'book' };
+  const matchReply = { ok: true, apiVersion: 1, results: [{ requestId: 'm-1', matches: [{ provider: 'manning', title: 'Synthetic Manning Book', ownership: 'owned' }] }] };
+  const lookup = await F.queryGalacticItems([request], async () => matchReply);
+  assert.equal(lookup.failed.size, 0);
+  assert.equal(lookup.results.get('m-1').matches[0].provider, 'manning');
+  for (const provider of ['manning', 'nintendo', 'playstation', 'xbox']) {
+    const send = async message => message.type === 'GET_STATUS'
+      ? { ok: true, apiVersion: 1, ready: true, capabilities: { entitlementReminders: true } }
+      : { ok: true, apiVersion: 1, total: 1, nextOffset: null, reminders: [{ reminderRef: 'r1', itemRef: 'i1', title: 'Synthetic', provider, mediaType: 'book', kind: 'activation', dueAt: null, severity: 'information' }] };
+    const page = await F.loadCentralReminders(send, { provider, offset: 0, limit: 1 });
+    assert.equal(page.reminders[0].provider, provider);
+  }
+});

@@ -5,7 +5,7 @@
   "contract": "6f490987fe488da3a8a96163b8c0fdf317e46f4d6db027b6b1c46b0071055441",
   "revision": "fanatical-v1-7b885e18f335a7c6",
   "consumers": {
-    "GL": "907800c690a84d2e137848ee770b50a45cb3a63d083d630273e4c85966e71d69",
+    "GL": "8e52e42081ddac9601a81c2bebf74c7ac9bcfecad8c4c48cb1b9a24503e592d9",
     "FAN": "04e8383604d6744a62640c905cbd80c71a144e6f33142d7315c645efc16be587"
   },
   "runtime": {
