@@ -6,6 +6,11 @@ import './purchase-sync.js';
 import './shared.js';
 import './planning.js';
 const safeText = (value, max = 500) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+const sortJson = value => Array.isArray(value) ? value.map(sortJson) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().filter(k => value[k] !== undefined).map(k => [k, sortJson(value[k])])) : value;
+const stableJson = value => JSON.stringify(sortJson(value));
+export const REMINDER_REFRESH_KEY = 'fanaticalReminderRefreshAttempts';
+export const REMINDER_REFRESH_LIMIT = 20;
+export const REMINDER_REFRESH_COOLDOWN_MS = 2 * 60 * 60 * 1000;
 export const safeId = (value) => /^[a-zA-Z0-9_-]{6,128}$/u.test(String(value ?? '')) ? String(value) : '';
 export const FANATICAL_ORDERS_URL = 'https://www.fanatical.com/en/orders';
 export const orderNavigationUrl = id => typeof id === 'string' && safeId(id) ? FANATICAL_ORDERS_URL + '/' + id : null;
@@ -62,6 +67,46 @@ export function localKeyReminders(items,now=Date.now()){
   const ref=JSON.stringify([item.sourceItemId,origin.purchaseRef,origin.bundle.sourceItemId]);
   rows.push({ref,purchaseRef:origin.purchaseRef,title:item.title,bundle:origin.bundle.title,purchasedAt:origin.purchaseDate,quantity:origin.quantity??1,status:origin.keyStatus,checkedAt:origin.keyCheckedAt,hidden:GalacticPurchaseSnapshot.keyReviewHidden(origin,now),review:GalacticPurchaseSnapshot.keyReview(origin.keyReview)});
  }return rows.sort((a,b)=>a.title.localeCompare(b.title)||a.ref.localeCompare(b.ref));
+}
+/** Select a bounded, fairly scheduled batch of purchases with active unrevealed-key reminders. */
+export function selectReminderRefreshOrders(items, attempts = {}, { now = Date.now(), limit = REMINDER_REFRESH_LIMIT, cooldownMs = REMINDER_REFRESH_COOLDOWN_MS } = {}) {
+  if (!Number.isSafeInteger(limit) || limit < 1) return new Set();
+  const byPurchase = new Map();
+  for (const row of localKeyReminders(items, now)) {
+    if (row.status !== 'unrevealed' || row.hidden || !/^[a-f0-9]{64}$/u.test(row.purchaseRef)) continue;
+    const checked = Date.parse(row.checkedAt);
+    if (!Number.isFinite(checked)) continue;
+    const prior = byPurchase.get(row.purchaseRef);
+    if (prior === undefined || checked < prior) byPurchase.set(row.purchaseRef, checked);
+  }
+  const eligible = [];
+  for (const [purchaseRef, oldestChecked] of byPurchase) {
+    const rawAttempt = attempts && typeof attempts === 'object' ? attempts[purchaseRef] : 0;
+    const attemptAt = Number.isFinite(rawAttempt) && rawAttempt > 0 ? rawAttempt : 0;
+    const lastAttempt = Math.max(oldestChecked, attemptAt);
+    if (now - lastAttempt < cooldownMs) continue;
+    eligible.push({ purchaseRef, lastAttempt });
+  }
+  eligible.sort((a, b) => a.lastAttempt - b.lastAttempt || a.purchaseRef.localeCompare(b.purchaseRef));
+  return new Set(eligible.slice(0, limit).map(entry => entry.purchaseRef));
+}
+/** Record per-account reminder-refresh attempt timestamps, pruning stale entries. */
+export function mergeReminderRefreshAttempts(existing, accountId, attemptedRefs, activeRefs, now = Date.now()) {
+  const root = existing && typeof existing === 'object' && !Array.isArray(existing) ? { ...existing } : {};
+  if (!accountId || typeof accountId !== 'string') return root;
+  const active = activeRefs instanceof Set ? activeRefs : new Set(activeRefs ?? []);
+  const prior = root[accountId] && typeof root[accountId] === 'object' && !Array.isArray(root[accountId]) ? root[accountId] : {};
+  const next = {};
+  for (const [ref, ts] of Object.entries(prior)) {
+    if (/^[a-f0-9]{64}$/u.test(ref) && active.has(ref) && Number.isFinite(ts) && ts > 0) next[ref] = ts;
+  }
+  for (const ref of attemptedRefs ?? []) {
+    if (/^[a-f0-9]{64}$/u.test(ref)) next[ref] = now;
+  }
+  const entries = Object.entries(next).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10000);
+  if (entries.length) root[accountId] = Object.fromEntries(entries);
+  else delete root[accountId];
+  return root;
 }
 // Review state belongs to the purchase, including when it returns from history.
 function retainKeyReviews(items,previous){
@@ -368,8 +413,8 @@ function mergeAccountPurchases(restored,current,label){
   // are compared in backup form; any that no longer validate are kept exactly as saved.
   const normal=rows=>{try{return parseLibraryBackup({schemaVersion:1,items:rows});}catch{return rows;}};
   current={items:normal(current.items),historicalItems:current.historicalItems};
-  const saved=new Map([...current.items,...current.historicalItems.map(entry=>entry.item)].map(item=>[item.sourceItemId,JSON.stringify(item)]));
-  const changed=item=>saved.get(item.sourceItemId)!==JSON.stringify(item);
+  const saved=new Map([...current.items,...current.historicalItems.map(entry=>entry.item)].map(item=>[item.sourceItemId,stableJson(item)]));
+  const changed=item=>saved.get(item.sourceItemId)!==stableJson(item);
   restored={items:restored.items.filter(changed),historicalItems:restored.historicalItems.filter(entry=>changed(entry.item))};
   const currentActive=ids(current.items),currentHistory=new Map(current.historicalItems.map(entry=>[entry.item.sourceItemId,entry]));
   const restoredHistory=restored.historicalItems.filter(entry=>!currentActive.has(entry.item.sourceItemId));
@@ -409,7 +454,7 @@ export function mergeRestoreState(current,restored){
   if(next.fanaticalProfileArchives.length>100)throw Error('Too many saved accounts. Export a backup first.');
   const F=globalThis.FanaticalLibrary,wishes=new Map();
   if(next.fanaticalWishlistItems)for(const item of [...F.normalizeWishlist(next.fanaticalWishlistItems),...F.normalizeWishlist(current.fanaticalWishlistItems??[])])wishes.set(F.wishlistKey(item),item);
-  const rejected=new Map([...(next.rejectedPurchaseItems??[]),...(current.rejectedPurchaseItems??[])].map(row=>[JSON.stringify(row),row]));
+  const rejected=new Map([...(next.rejectedPurchaseItems??[]),...(current.rejectedPurchaseItems??[])].map(row=>[stableJson(row),row]));
   return {...next,
     fanaticalWishlistItems:next.fanaticalWishlistItems?[...wishes.values()].slice(0,10000):F.normalizeWishlist(current.fanaticalWishlistItems??[]),
     mediaTypeOverrides:{...(next.mediaTypeOverrides??{}),...(current.mediaTypeOverrides??{})},
@@ -470,7 +515,7 @@ export function createSyncStore(area,{onInvalidated=()=>{}}={}){
       const [request]=args,state=await area.get(defaults);
       if(!request||request.accountId!==state.fanaticalAccountId||!GalacticPurchaseSync.accountUuid(request.accountId))throw Error('The saved account changed. Refresh reminders before reviewing.');
       const row=localKeyReminders(state.fanaticalLibraryItems).find(r=>r.ref===request.ref);
-      if(!row||request.basis!==row.status||JSON.stringify(request.expectedReview??null)!==JSON.stringify(row.review??null))throw Error('This reminder changed. Refresh before reviewing.');
+      if(!row||request.basis!==row.status||stableJson(request.expectedReview??null)!==stableJson(row.review??null))throw Error('This reminder changed. Refresh before reviewing.');
       if(!['active','dismissed','snoozed'].includes(request.action))throw Error('Invalid reminder action.');
       if(request.action==='snoozed'&&(!safeDate(request.until)||Date.parse(request.until)<=Date.now()||Date.parse(request.until)>Date.now()+366*86400000))throw Error('Snooze must end within the next year.');
       const review=GalacticPurchaseSnapshot.keyReview({action:request.action,basis:row.status,until:request.action==='snoozed'?request.until:null,updatedAt:new Date(Math.max(Date.now(),Date.parse(row.review?.updatedAt??'')+1||0)).toISOString()});

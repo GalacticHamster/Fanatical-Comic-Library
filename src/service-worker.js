@@ -6,7 +6,8 @@ import {assertFanaticalAcquisitionContract,fanaticalCompatibilityReport} from '.
  * order reader and single-file link request (download-fanatical.js), only in Fanatical tabs registered
  * while the manager is enabled, each checked for its page, container and signed-in account. Every
  * main-world function returns allowlisted data that the background validates again. */
-import { safeId, validateScanResult, createSyncStore, mergeLibraryItems, fullScanStorage, removeFullScanPass, savedOrderReferences, checkedOrderNavigation, fullScanPassStatus } from './library-data.mjs';
+import { safeId, validateScanResult, createSyncStore, mergeLibraryItems, fullScanStorage, removeFullScanPass, savedOrderReferences, checkedOrderNavigation, fullScanPassStatus, localKeyReminders, selectReminderRefreshOrders, mergeReminderRefreshAttempts } from './library-data.mjs';
+const REMINDER_REFRESH_KEY = 'fanaticalReminderRefreshAttempts';
 import './theme.js';
 import './purchase-transfer.js';
 
@@ -42,7 +43,7 @@ chrome.runtime.onMessageExternal?.addListener((message,sender,respond)=>{
     if(message.apiVersion!==1&&!(message.apiVersion===undefined&&['PING','GET_STATUS'].includes(message.type)))return {ok:false,error:'Unsupported companion API version.'};
     if(message.type==='GET_IMPORTER_STATUS'){if(!Number.isInteger(message.tabId))return {ok:false};try{const r=await chrome.tabs.sendMessage(message.tabId,{type:'GH_IMPORTER_PAGE_STATUS'});return {ok:true,present:r?.present===true};}catch{return {ok:true,present:false};}}
     if(message.type==='OPEN_REVIEW')await chrome.runtime.openOptionsPage();
-    return {ok:true,apiVersion:1,appVersion:chrome.runtime.getManifest?.().version??'1.1.0',ready:true,purchaseProvider:'fanatical',capabilities:{centralReview:true,providerImporter:1,importerPageStatus:1}};
+    return {ok:true,apiVersion:1,appVersion:chrome.runtime.getManifest?.().version??'1.1.1',ready:true,purchaseProvider:'fanatical',capabilities:{centralReview:true,providerImporter:1,importerPageStatus:1}};
   })().then(respond,()=>respond({ok:false,error:'Companion request unavailable.'}));return true;
 });
 
@@ -144,10 +145,27 @@ async function importPurchases({ fullScan = false, profileLabel='', confirmed=fa
   try {
   // A later batch of a Full scan skips only the orders already verified in that pass.
   // A Quick update reads again, once, orders whose directly bought products were saved before their
-  // pick-and-mix offer was recorded (up to 50 orders per update), so existing libraries learn it.
+  // pick-and-mix offer was recorded (up to 50 orders per update), so existing libraries learn it,
+  // and revisits a bounded batch of older purchases with active unrevealed-key reminders (oldest first,
+  // two-hour cooldown per purchase).
+  const savedKnownFingerprints = Array.isArray(stored[STORAGE_ORDER_FINGERPRINTS]) ? stored[STORAGE_ORDER_FINGERPRINTS] : [];
   const offerPending=batch||fullScan?new Set():new Set([...new Set((stored[STORAGE_ITEMS]??[]).flatMap(item=>(item?.purchaseOrigins??[]).filter(o=>o?.bundle?.sourceItemId===item.sourceItemId&&typeof o.pickAndMix!=='string').map(o=>o.purchaseRef)))].filter(fp=>typeof fp==='string'&&/^[a-f0-9]{64}$/u.test(fp)).sort().slice(0,50));
-  const knownOrderFingerprints = batch&&!fullScan ? batch.known : (Array.isArray(stored[STORAGE_ORDER_FINGERPRINTS]) ? stored[STORAGE_ORDER_FINGERPRINTS] : []).filter(fp=>!offerPending.has(fp));
-  const scanHistoryMissing = !fullScan && (batch ? knownOrderFingerprints : Array.isArray(stored[STORAGE_ORDER_FINGERPRINTS]) ? stored[STORAGE_ORDER_FINGERPRINTS] : []).length === 0 && (stored[STORAGE_ITEMS]?.length ?? 0) > 0;
+  const reminderAttemptsData = batch||fullScan ? {} : (await chrome.storage.local.get({[REMINDER_REFRESH_KEY]:{}}))[REMINDER_REFRESH_KEY];
+  const accountIdForReminders = stored.fanaticalAccountId;
+  const reminderAttemptNow = Date.now();
+  const reminderPending = batch||fullScan||!accountIdForReminders ? new Set() : selectReminderRefreshOrders(stored[STORAGE_ITEMS]??[], reminderAttemptsData?.[accountIdForReminders], { now: reminderAttemptNow });
+  const knownOrderFingerprints = batch&&!fullScan ? batch.known : savedKnownFingerprints.filter(fp=>!offerPending.has(fp)&&!reminderPending.has(fp));
+  const scanHistoryMissing = !fullScan && (batch ? knownOrderFingerprints : savedKnownFingerprints).length === 0 && (stored[STORAGE_ITEMS]?.length ?? 0) > 0;
+  const recordReminderAttempts = async () => {
+    if (!reminderPending.size || !accountIdForReminders) return;
+    try {
+      const snap = await chrome.storage.local.get({ fanaticalAccountId: null, [STORAGE_ITEMS]: [], [REMINDER_REFRESH_KEY]: {} });
+      if (snap.fanaticalAccountId !== accountIdForReminders) return;
+      const activeRefs = new Set(localKeyReminders(snap[STORAGE_ITEMS] ?? [], reminderAttemptNow).filter(r => r.status === 'unrevealed' && !r.hidden).map(r => r.purchaseRef));
+      const updated = mergeReminderRefreshAttempts(snap[REMINDER_REFRESH_KEY], accountIdForReminders, reminderPending, activeRefs, reminderAttemptNow);
+      await chrome.storage.local.set({ [REMINDER_REFRESH_KEY]: updated });
+    } catch { /* Cooldown bookkeeping must never block or fail a committed scan. */ }
+  };
   const accountOrderFingerprints=[...new Set([...knownOrderFingerprints,...[...(stored[STORAGE_ITEMS]??[]),...(stored.fanaticalHistoricalItems??[]).map(entry=>entry.item)].flatMap(item=>(item?.purchaseOrigins??[]).map(origin=>origin.purchaseRef))].filter(fp=>typeof fp==='string'&&/^[a-f0-9]{64}$/u.test(fp)))].slice(0,100000);
   if(!accountOrderFingerprints.length&&((stored[STORAGE_ITEMS]?.length??0)+(stored.fanaticalHistoricalItems?.length??0)>0)&&!confirmed){
     throw Object.assign(new Error(SCAN_FAILURES['account-attribution-required']),{scanDiagnostic:scanReport({code:'account-attribution-required',diagnostic:{stage:'account'},requestedFull,actualFull:fullScan,localAccountConfirmed:true})});
@@ -187,6 +205,7 @@ async function importPurchases({ fullScan = false, profileLabel='', confirmed=fa
     progressPhase('saving');
     const stageBatch=Boolean(batch&&(batch.pass||projected.deferredOrderFingerprints?.length));
     const partial=await syncStore.execute('commitPartial',[scan.token,projected,tab.id,stageBatch,navigation]);
+    await recordReminderAttempts();
     return {...partial,...(batch?{batchRound:{...projected,compatibility:authority.compatibility},batchToken:scan.token,batchTabId:tab.id}:{}),failureExplanation:SCAN_FAILURES[primary.code],scanDiagnostic:scanReport({code:primary.code,diagnostic:pageDiagnostic,requestedFull,actualFull:fullScan,localAccountConfirmed:true,storageAdmission:'committed',outcome:partial.outcome,verifiedPurchasesSaved:partial.verifiedPurchasesSaved,verifiedProductRecordsSaved:projected.items.length,libraryProductRecordsAfterSave:partial.ownedLeafProducts,unresolvedOrders:partial.unresolvedOrders,failures:projected.failures,acquisitionComplete:partial.acquisitionComplete,partialPurchasesSaved:partial.partialPurchasesSaved,partialProductRecordsSaved:partial.partialProductRecordsSaved,partialProductRecordsPreviouslySaved:partial.partialProductRecordsPreviouslySaved,incompleteBundles:partial.incompleteBundles,recoveryScopesRemaining:partial.recoveryScopesRemaining})};
   }
   if(batch&&!fullScan){
@@ -195,7 +214,9 @@ async function importPurchases({ fullScan = false, profileLabel='', confirmed=fa
     const {addedProducts}=await syncStore.execute('commitFullScanBatch',[scan.token,projected,tab.id,true,navigation]);
     return {batchRound:{...projected,compatibility:authority.compatibility},batchComplete:true,batchToken:scan.token,batchTabId:tab.id,addedProducts};
   }
-  return await commitCompleteScan({scan,tab,stored,fullScan,scanHistoryMissing,projected,compatibility:authority.compatibility,requestedFull,progressPhase,navigation});
+  const completeResult = await commitCompleteScan({scan,tab,stored,fullScan,scanHistoryMissing,projected,compatibility:authority.compatibility,requestedFull,progressPhase,navigation});
+  await recordReminderAttempts();
+  return completeResult;
   }catch(error){
     error.scanDiagnostic??=scanReport({code:stage==='storage'?'save-failed':stage==='validation'?'result-invalid':'injection-failed',diagnostic:{...pageDiagnostic,stage},requestedFull,actualFull:fullScan,localAccountConfirmed:true,storageAdmission:stage==='storage'?'attempted':'not-reached'});
     error.scanToken=scan.token;error.scanTabId=tab.id;throw error;

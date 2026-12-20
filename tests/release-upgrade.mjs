@@ -14,7 +14,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
 const firefox=process.argv.includes('--firefox'),from=process.env.FAN_UPGRADE_FROM??'1.0.6',suffix=firefox?'-firefox':'';
-assert(['1.0.0','1.0.1','1.0.2','1.0.4','1.0.5','1.0.6','1.0.7'].includes(from));
+assert(['1.0.0','1.0.1','1.0.2','1.0.4','1.0.5','1.0.6','1.0.7','1.1.0'].includes(from));
 const supplied=process.env.FAN_UPGRADE_FROM_PACKAGE;
 const archive=supplied?resolve(supplied):fileURLToPath(new URL(`../dist/${['1.0.6','1.0.7'].includes(from)?from+'-rc1/':''}FanaticalLibrary-${from}${suffix}.zip`,import.meta.url));
 const oldZip=await readFile(archive),oldFiles=readRuntimeZip(oldZip);
@@ -29,6 +29,7 @@ assert(nextManifest.permissions.includes('unlimitedStorage'));
 // The Download Manager adds only its optional permission and its tab-registration script.
 const withoutDownloads=m=>{const {optional_permissions:_,...rest}=m;return {...rest,content_scripts:(m.content_scripts??[]).filter(e=>JSON.stringify(e.js)!==JSON.stringify(['src/download-provider-page.js']))};};
 if(['1.0.2','1.0.4','1.0.5','1.0.6','1.0.7'].includes(from)){assert.deepEqual(withoutDownloads(nextManifest),{...oldManifest,version:nextManifest.version},'Only the version and the optional Download Manager entries change in the release manifest');assert.deepEqual(nextManifest.optional_permissions,['downloads']);assert.equal(oldManifest.optional_permissions,undefined);}
+if(from==='1.1.0'){assert.deepEqual(nextManifest,{...oldManifest,version:nextManifest.version},'Only the version changes in the release manifest from 1.1.0');}
 const temporary=await mkdtemp(join(tmpdir(),'fan-release-upgrade-')),profile=join(temporary,'profile'),stage=join(temporary,'runtime');
 let child,driver,exited,session,url;
 const writeStage=async files=>{for(const [name,bytes]of files){const path=join(stage,name);await mkdir(resolve(path,'..'),{recursive:true});await writeFile(path,bytes);}};

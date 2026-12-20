@@ -4,8 +4,8 @@
   "description": "Download Manager modules and tests copied from Humble Library. Every difference from the pinned HB source is listed here with its reason. Check: node scripts/download-mirror.mjs",
   "reference": {
     "repository": "Humble Library (HB)",
-    "tag": "v1.2.1",
-    "commit": "bad8c1fdd4b0e2044beccab1ac19d5bacb5d4ce2"
+    "tag": "v1.2.2",
+    "commit": "87f300e45d00961058979f4a1631d3b5a71645df"
   },
   "files": [
     {
@@ -654,7 +654,7 @@
     {
       "path": "tests/download-core.test.mjs",
       "source": "tests/download-core.test.mjs",
-      "sourceSha256": "5913e76bc969c1e6801ef49a6e7efb5bdde2cdeebec608e5978fb5d7c3de7d42",
+      "sourceSha256": "610c8fc57fe7cc13cb831aea203bfb85090636e7708d871e86281dc1561ba65f",
       "differences": [
         {
           "reason": "FAN keeps extension sources in src/, so tests load the copied modules from there.",
@@ -725,7 +725,7 @@
     {
       "path": "tests/download-backup-controls.test.mjs",
       "source": "tests/download-backup-controls.test.mjs",
-      "sourceSha256": "c68e740bf1615e5a5b7ff408d31cd6dafea3c12a4e0033d64663c3137b0ba17f",
+      "sourceSha256": "6a00362a9ab15260ba76d4efcf284d9fbbbb91ad22e3306b844bd7fad8dbc5f2",
       "differences": [
         {
           "reason": "FAN keeps extension sources in src/, so tests load the copied modules from there.",

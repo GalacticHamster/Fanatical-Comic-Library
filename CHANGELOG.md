@@ -1,5 +1,36 @@
 # Release notes
 
+## 1.1.1
+
+- **Historical key reminder refresh.** Quick updates (**Import new purchases**) now revisit up to 20 earlier purchases
+  that have active unrevealed-key reminders, oldest check first, with a two-hour per-purchase cooldown tracked per
+  account. Keys revealed since the previous check move from `unrevealed` to `unknown` (external Steam activation is
+  never assumed) and reach Galactic Library on the next sync. Dismissed, active snoozed, unknown and legacy reminders
+  are skipped; missing or ambiguous responses never clear an `unrevealed` reminder; existing reminder reviews are
+  preserved; and cooldown bookkeeping never blocks or fails a committed scan. Full scans and Download Manager state
+  are unaffected.
+- **Phase 0 provider parity.** Accepts Galactic Library reminders for Manning, Nintendo, PlayStation and Xbox and
+  completes the 15-provider display name mapping in the shared presentation helper.
+- **Phase 1D shared matching policy.** Updated `src/shared.js` to policy `2026-12-19.1` (`NORMALIZER_VERSION` 2,
+  matching Galactic Library 1.2.0 and Humble Library 1.2.2): strips trademark/service-mark/registered/copyright symbols
+  before NFKC normalization, keeps surname particles attached to surnames in author comparisons, and matches dotted
+  game initialisms followed by subtitles.
+- **Shared synchronization and mirror pin.** Mirrored `src/purchase-sync.js` byte-exact from Galactic Library 1.2.0
+  (adds optional `serialize` parameter; existing Fanatical callers behave unchanged). `src/purchase-snapshot.js`,
+  `src/purchase-transfer.js` and `src/purchase-adapters.js` match byte for byte. Updated the Humble Library
+  download-mirror pin in `scripts/download-mirror.json` from `v1.2.1` (`bad8c1f`) to `v1.2.2` (`87f300e`) and
+  regenerated the two CRLF-portable negative-control tests (`tests/download-core.test.mjs`,
+  `tests/download-backup-controls.test.mjs`).
+- **Order-insensitive record comparisons.** Replaced raw `JSON.stringify` equality checks in `mergeAccountPurchases`,
+  `mergeRestoreState` and `reviewKeyReminder` with canonical key-sorted serialization (`stableJson`).
+- **Protocol and identifier boundaries.** `MATCH_ITEMS` v1 requests remain unchanged (no Steam AppIDs or contradiction
+  metadata sent to Galactic Library). Existing captured order fixtures contain no `steam.id` / `steam.type` fields, so
+  whether Fanatical `steam.id` is always an application ID (vs. package/sub ID) remains unverified; no speculative
+  migration or reinterpretation was made.
+
+Uses Fanatical acquisition revision fanatical-v1-7b885e18f335a7c6 (authoritative `src/order-importer.mjs` and
+`src/acquisition-contract.mjs` unchanged). Permissions, host scope, Gecko identity and saved data are unchanged.
+
 ## 1.1.0
 
 - **Download Manager beta.** Open it from the toolbar popup, Options or the Orders panel and choose **Enable Download Manager**. It lists the DRM-free files of your saved Fanatical purchases (ebooks, comics and other direct downloads), and you review a download plan for a file, title, purchase or selection before anything starts. Choose preferred formats and a folder layout, follow queued work in Activity, see past downloads in History, and check an existing backup folder against Fanatical's file sizes and MD5 checksums. It is the same manager as Humble Library's, with Fanatical's products and orders.

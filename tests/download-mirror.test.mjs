@@ -8,9 +8,9 @@ import {loadManifest, checkCopy, forward, reverse} from '../scripts/download-mir
 const manifest = loadManifest();
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
-test('every copied module and test matches HB v1.2.1 apart from its listed differences', () => {
-  assert.equal(manifest.reference.tag, 'v1.2.1');
-  assert.equal(manifest.reference.commit, 'bad8c1fdd4b0e2044beccab1ac19d5bacb5d4ce2');
+test('every copied module and test matches HB v1.2.2 apart from its listed differences', () => {
+  assert.equal(manifest.reference.tag, 'v1.2.2');
+  assert.equal(manifest.reference.commit, '87f300e45d00961058979f4a1631d3b5a71645df');
   for (const entry of manifest.files) checkCopy(entry, read(entry.path));
   const modules = manifest.files.filter(f => f.path.startsWith('src/')).map(f => f.path).sort();
   assert.deepEqual(modules, ['src/download-background.js', 'src/download-backup-access.js', 'src/download-backup.js', 'src/download-core.js', 'src/download-discovery.js', 'src/download-hash.js',
