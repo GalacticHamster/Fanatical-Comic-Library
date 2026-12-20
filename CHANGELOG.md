@@ -31,6 +31,23 @@
 Uses Fanatical acquisition revision fanatical-v1-7b885e18f335a7c6 (authoritative `src/order-importer.mjs` and
 `src/acquisition-contract.mjs` unchanged). Permissions, host scope, Gecko identity and saved data are unchanged.
 
+Acceptance and local finalization:
+
+- Full unit suite on committed `c303fbb`: `1,160 / 1,160` passing (`0` failed, `0` skipped); HB download-mirror check
+  passes against `v1.2.2` (`87f300e`); shared matching-policy pin check passes across GL, HB and FAN.
+- Historical reminder-refresh validation: `tests/reminder-refresh.test.mjs` (`6 / 6`),
+  `tests/reminder-refresh-integration.test.mjs` (`3 / 3` end-to-end worker Quick-update checks), installed Chrome
+  `tests/reminder-refresh-browser.mjs` (real Orders panel Quick update revisiting an unrevealed purchase, updating to
+  `unknown`, recording cooldown, skipping repeat fetch, preserving review and Download Manager state with no key
+  leakage), and installed Firefox state/review/Download Manager/backup-exclusion/sender-guard check (Firefox network
+  interception for `/api/user/orders` was not exercised).
+- Direct packaged upgrades (`1.1.0 -> 1.1.1`): Chrome `9 / 9`, Firefox `9 / 9`. Packaged browser checks: Chrome
+  `10 / 10`, Firefox `10 / 10`.
+- Companion interoperability (`GL 1.2.0 + HB 1.2.2 + FAN 1.1.1` and `GL 1.0.7 + HB 1.2.1 + FAN 1.1.1`): `6 / 6` passing
+  across Chrome and Firefox with `noChangeBytesDelta: 0` on repeated no-change sync.
+- Remaining limitations: live authenticated reminder refresh and live Fanatical `steam.id` / `steam.type`
+  verification were not performed in this offline environment. No speculative Steam identifier migration was made.
+
 ## 1.1.0
 
 - **Download Manager beta.** Open it from the toolbar popup, Options or the Orders panel and choose **Enable Download Manager**. It lists the DRM-free files of your saved Fanatical purchases (ebooks, comics and other direct downloads), and you review a download plan for a file, title, purchase or selection before anything starts. Choose preferred formats and a folder layout, follow queued work in Activity, see past downloads in History, and check an existing backup folder against Fanatical's file sizes and MD5 checksums. It is the same manager as Humble Library's, with Fanatical's products and orders.
