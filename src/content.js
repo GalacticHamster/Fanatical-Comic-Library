@@ -526,6 +526,7 @@
         state.galacticIdentifiers = capabilities.identifiers ?? [];
       } catch {
         if (revision !== state.revision || pageUrl !== location.href) return;
+        state.capabilityId = null;
         if (products.some(product => product.mediaType === 'software')) state.capabilityFailed = true;
       }
     }
@@ -546,9 +547,13 @@
     if (permissionRevoked) {
       state.galacticEnabled=false; state.galacticConnectionState='unlinked';
       state.galacticAvailability={scope:availabilityScope,value:{state:'unlinked'}};
+      state.capabilityId=null; state.matchApiVersion=1; state.galacticIdentifiers=[];
       state.galactic.clear();state.failed.clear();state.lookupFailures.clear();
       state.galacticStatus='Not linked; local library only.';
       return;
+    }
+    if ([...lookup.failures].some(f => /Incompatible API version|Connection unavailable|timed out/iu.test(f))) {
+      state.capabilityId = null; state.galacticAvailability = null;
     }
     for (const [id, result] of lookup.results) { state.galactic.set(id, result); state.failed.delete(id); }
     for (const id of lookup.failed) state.failed.add(id);

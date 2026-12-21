@@ -865,7 +865,8 @@
   function mergeGalactic(local, result, product, coverage = null) {
     if (!product && local?.state === 'owned') return local;
     product ||= local?.offered || {};
-    if (result && mediaType(product.mediaType ?? product.kind) === 'game') result = {...result, ...Object.fromEntries(['matches','possibleMatches','partialMatches'].map(key => [key, (result[key] ?? []).filter(record => !global.LibraryMatchingPolicy.gameInstallmentConflict(product.title, record.title, 'game'))]))};
+    const steamAppVerified = record => Boolean(externalIds(product).steamAppId) && /Steam AppID/u.test(record?.reason ?? '');
+    if (result && mediaType(product.mediaType ?? product.kind) === 'game') result = {...result, ...Object.fromEntries(['matches','possibleMatches','partialMatches'].map(key => [key, (result[key] ?? []).filter(record => steamAppVerified(record) || !global.LibraryMatchingPolicy.gameInstallmentConflict(product.title, record.title, 'game'))]))};
     const records = (result?.matches ?? []).filter(record => record.provider !== 'fanatical');
     const strongEdition = record => {
       if (!['book', 'audiobook'].includes(mediaType(product.mediaType)) || record.relationship === 'same-edition') return true;
@@ -876,7 +877,7 @@
           && global.LibraryMatchingPolicy.authorRelation(authors, bibliographicFields(record.evidence || record).authors) === 'same');
     };
     const acceptedExact = record => permanent(record) && !(local.editionDifference && !record.title) && record.relationship !== 'same-work' && record.relationship !== 'contains'
-      && strongEdition(record) && !identityConflicts(product, record, true).length && !differentGamePackage(product, { ...record, mediaType: product.mediaType });
+      && strongEdition(record) && !(steamAppVerified(record) ? identityConflicts(product, record, true).filter(r => r !== 'Different game installment') : identityConflicts(product, record, true)).length && !differentGamePackage(product, { ...record, mediaType: product.mediaType });
     const exact = records.find(acceptedExact);
     const independentOwnershipMatches=global.FanaticalLibrary.presentation.gamePurchase(product,local)
       ?records.filter(acceptedExact).filter(global.FanaticalLibrary.presentation.independentGameOwnership):[];
