@@ -223,9 +223,11 @@ export async function importFanaticalOrdersInPage({ fullScan = false, knownOrder
   const projectLeafInPage = (leaf, parent, order, purchaseRef) => {
     const sourceItemId = safeIdInPage(leaf?._id); const title = safeTextInPage(leaf?.name);
     if (!sourceItemId || !title) return null;
-    const steam = leaf?.steam?.id === undefined || leaf?.steam?.id === null ? '' : String(leaf.steam.id);
+    const steamType = safeTextInPage(leaf?.steam?.type, 40).toLowerCase();
+    const steamRaw = leaf?.steam?.id === undefined || leaf?.steam?.id === null ? '' : String(leaf.steam.id).trim();
+    const steam = steamType === 'app' && /^\d{1,16}$/u.test(steamRaw) ? steamRaw : '';
     const isbn = safeTextInPage(leaf?.isbn, 32).replace(/[^0-9X]/giu, '');
-    const externalIds = { ...(steam ? { steamAppId: steam } : {}), ...(isbn ? { isbn } : {}) };
+    const externalIds = { ...(steam ? { steamAppId: steam, steamAppIdVerified: true } : {}), ...(isbn ? { isbn } : {}) };
     const catalog = {};
     for (const name of ['language', 'edition', 'series', 'run', 'volume', 'issue', 'publisher']) {
       if (safeTextInPage(leaf?.[name])) catalog[name] = safeTextInPage(leaf[name]);

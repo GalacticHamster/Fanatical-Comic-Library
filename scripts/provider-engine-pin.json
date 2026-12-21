@@ -1,15 +1,15 @@
 {
   "contractVersion": 1,
-  "engine": "04e8383604d6744a62640c905cbd80c71a144e6f33142d7315c645efc16be587",
+  "engine": "b385b8f3b9dfc87137442c1747926d5a2bfbb91883880772745c2de3e82da22d",
   "adapter": "0c2bc6d299fb0bb6f031433bb2d5624e029f7d40ff9a562bab69224167604c62",
   "contract": "6f490987fe488da3a8a96163b8c0fdf317e46f4d6db027b6b1c46b0071055441",
-  "revision": "fanatical-v1-7b885e18f335a7c6",
+  "revision": "fanatical-v1-f3ae75c0c5e5a2ee",
   "consumers": {
-    "GL": "8e52e42081ddac9601a81c2bebf74c7ac9bcfecad8c4c48cb1b9a24503e592d9",
-    "FAN": "04e8383604d6744a62640c905cbd80c71a144e6f33142d7315c645efc16be587"
+    "GL": "799bbdee26999023e0634d68bb6d3c4f16e447017226dc3201588cea039faf53",
+    "FAN": "b385b8f3b9dfc87137442c1747926d5a2bfbb91883880772745c2de3e82da22d"
   },
   "runtime": {
-    "src/order-importer.mjs": "04e8383604d6744a62640c905cbd80c71a144e6f33142d7315c645efc16be587",
+    "src/order-importer.mjs": "b385b8f3b9dfc87137442c1747926d5a2bfbb91883880772745c2de3e82da22d",
     "src/acquisition-contract.mjs": "6f490987fe488da3a8a96163b8c0fdf317e46f4d6db027b6b1c46b0071055441",
     "src/service-worker.js": "af6c9e93acff3347127187dcfe5ea8d79d503fa217a3dd37b559667ca5201da9"
   }

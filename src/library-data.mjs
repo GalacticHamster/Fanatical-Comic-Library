@@ -200,7 +200,10 @@ export function sanitizeImportResult(value) {
     const title = safeText(candidate?.title);
     if (!sourceItemId || !title) continue;
     const externalIds = {};
-    if (/^\d{1,16}$/u.test(String(candidate?.externalIds?.steamAppId ?? ''))) externalIds.steamAppId = String(candidate.externalIds.steamAppId);
+    if (/^\d{1,16}$/u.test(String(candidate?.externalIds?.steamAppId ?? ''))) {
+      externalIds.steamAppId = String(candidate.externalIds.steamAppId);
+      if (candidate?.externalIds?.steamAppIdVerified === true) externalIds.steamAppIdVerified = true;
+    }
     if (/^[0-9X]{10,17}$/iu.test(String(candidate?.externalIds?.isbn ?? ''))) externalIds.isbn = String(candidate.externalIds.isbn).toUpperCase();
     const projected = {
       source: 'fanatical', sourceItemId, title,...keyObservation(candidate),

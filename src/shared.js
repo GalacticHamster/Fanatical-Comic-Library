@@ -473,11 +473,25 @@
     return Object.entries(value).filter(([, enabled]) => enabled === true).map(([name]) => name).sort();
   }
 
+  function verifiedSteamAppId(item) {
+    if (item?.externalIds?.steamAppId !== undefined && item?.externalIds?.steamAppId !== null) {
+      if (item.externalIds.steamAppIdVerified !== true) return '';
+      const raw = String(item.externalIds.steamAppId).trim();
+      return /^\d{1,16}$/u.test(raw) ? raw : '';
+    }
+    if (item?.steam && typeof item.steam === 'object') {
+      const type = String(item.steam.type ?? '').trim().toLowerCase();
+      const raw = item.steam.id === undefined || item.steam.id === null ? '' : String(item.steam.id).trim();
+      return type === 'app' && /^\d{1,16}$/u.test(raw) ? raw : '';
+    }
+    return '';
+  }
+
   function externalIds(item) {
-    const steam = item?.externalIds?.steamAppId ?? item?.steam?.id;
+    const steam = verifiedSteamAppId(item);
     const isbn = item?.externalIds?.isbn ?? item?.isbn;
     return {
-      ...(steam !== undefined && steam !== null && String(steam) !== '' ? { steamAppId: String(steam) } : {}),
+      ...(steam ? { steamAppId: steam, steamAppIdVerified: true } : {}),
       ...(validIsbn(isbn) ? { isbn: validIsbn(isbn) } : {})
     };
   }
@@ -885,13 +899,18 @@
     if(match.state==='new'&&centralFanatical.length){const record=centralFanatical[0];match={state:'possible',provenance:'fanatical',item:record,ownershipReview:true,reason:'Fanatical copy in Galactic Library: "'+record.title+'". It is absent from the current local purchase snapshot; rescan Fanatical before deciding ownership.'};}
     return { ...match, offered: product, localMatch: local, externalResult: result, coverage, ...(independentOwnershipMatches.length?{independentOwnershipMatches}:{}), ...(centralFanatical.length?{centralFanaticalIgnored:true}:{}) };
   }
-  function galacticRequestItems(products,softwareSupported=false) {
-    const supported = new Set(['game', 'book', 'audiobook',...(softwareSupported?['software']:[])]);
+  function galacticRequestItems(products, softwareSupported = false, { apiVersion = 1, identifiers: advertisedIdentifiers = ['isbn', 'asin', 'workId', 'steamAppId'] } = {}) {
+    const supported = new Set(['game', 'book', 'audiobook', ...(softwareSupported ? ['software'] : [])]);
+    const allowSteamAppId = apiVersion >= 2 && (!Array.isArray(advertisedIdentifiers) || advertisedIdentifiers.includes('steamAppId'));
     return (Array.isArray(products) ? products : []).filter((product) => product?.sourceItemId && typeof product?.title === 'string' && supported.has(mediaType(product.mediaType))).map((product) => {
+      const kind = mediaType(product.mediaType);
       const data = bibliographicFields(product); delete data.publisher;
-      const isbns = matchingIsbns(product), isbn = isbns.length === 1 ? isbns[0] : isbns; const target = offerContents(product);
-      return { requestId: String(product.sourceItemId).slice(0, 500), title: product.title.trim().slice(0, 500), mediaType: mediaType(product.mediaType), excludeProviders: ['fanatical'], ...data,
-        ...(isbns.length ? { identifiers: { isbn } } : {}), ...(target.entries.length ? { contents: target.entries, contentsComplete: target.complete } : {}) };
+      const isbns = matchingIsbns(product), isbn = isbns.length === 1 ? isbns[0] : isbns;
+      const verifiedSteam = allowSteamAppId && kind === 'game' ? externalIds(product).steamAppId : '';
+      const ids = { ...(isbns.length ? { isbn } : {}), ...(verifiedSteam ? { steamAppId: verifiedSteam } : {}) };
+      const target = offerContents(product);
+      return { requestId: String(product.sourceItemId).slice(0, 500), title: product.title.trim().slice(0, 500), mediaType: kind, excludeProviders: ['fanatical'], ...data,
+        ...(Object.keys(ids).length ? { identifiers: ids } : {}), ...(target.entries.length ? { contents: target.entries, contentsComplete: target.complete } : {}) };
     }).filter(product => product.title);
   }
 
@@ -967,23 +986,28 @@
     if(response?.performance?.id===id){try{Promise.resolve(send({type:'MATCH_ITEMS_DIAGNOSTIC_CALLBACK',apiVersion:1,diagnosticLookupId:id,diagnosticCallbackEpochMs:callback})).catch(()=>{});}catch{}}
     return response;
   }
-  async function queryGalacticItems(requests, send, timeoutMs = GALACTIC_REQUEST_TIMEOUT_MS) {
+  async function queryGalacticItems(requests, send, timeoutMs = GALACTIC_REQUEST_TIMEOUT_MS, { apiVersion = 1 } = {}) {
+    const version = apiVersion === 2 ? 2 : 1;
     const results=new Map(),failed=new Set(),failures=new Set();
     const record=row=>row&&typeof row==='object'&&['steam','gog','epic','amazon-games','audible','kindle','amazon-video','fandango-at-home','kobo','manning','fanatical','humble','nintendo','playstation','xbox'].includes(row.provider)&&typeof row.title==='string'&&row.title.trim()&&row.title.length<=500&&['owned','claimed','unknown','subscription','rental','borrowed','returned','revoked','expired'].includes(row.ownership)&&(row.relationship===undefined||['same-work','same-edition','contains'].includes(row.relationship));
     const entries=value=>Array.isArray(value)&&value.length<=2000&&value.every(entry=>entry&&typeof entry.series==='string'&&typeof entry.number==='string'&&Array.isArray(entry.evidence??[])&&(entry.evidence??[]).every(record));
     for(const batch of galacticBatches(requests)){
       let timer,reason='Connection unavailable';
       try{
-        const response=await Promise.race([send({type:'MATCH_ITEMS',apiVersion:1,items:batch}),new Promise((_,reject)=>{timer=setTimeout(()=>{reason=`Connection timed out after ${timeoutMs/1000} seconds; retry the checks`;reject(Error('timeout'));},timeoutMs);})]);
-        if(response?.ok!==true){reason='API response rejected';throw Error(reason);}if(response.apiVersion!==1){reason='Incompatible API version';throw Error(reason);}if(!Array.isArray(response.results)||response.results.length>batch.length){reason='Invalid match response';throw Error(reason);}
+        const response=await Promise.race([send({type:'MATCH_ITEMS',apiVersion:version,items:batch}),new Promise((_,reject)=>{timer=setTimeout(()=>{reason=`Connection timed out after ${timeoutMs/1000} seconds; retry the checks`;reject(Error('timeout'));},timeoutMs);})]);
+        if(response?.ok!==true){reason='API response rejected';throw Error(reason);}if(response.apiVersion!==version){reason='Incompatible API version';throw Error(reason);}if(!Array.isArray(response.results)||response.results.length>batch.length){reason='Invalid match response';throw Error(reason);}
         for(const request of batch){
           const rows=response.results.filter(row=>row?.requestId===request.requestId),row=rows[0];
+          if(version===2&&rows.length===1&&row.status==='error'){
+            failed.add(request.requestId);failures.add(typeof row.error==='string'&&row.error?row.error:'Item match error');
+            continue;
+          }
           const valid=rows.length===1&&['matches','possibleMatches','partialMatches'].every(field=>(field!=='matches'&&row[field]===undefined)||Array.isArray(row[field])&&row[field].length<=10000&&row[field].every(record))&&(!row.coverage||Number.isSafeInteger(row.coverage.total)&&Number.isSafeInteger(row.coverage.owned)&&row.coverage.total>=0&&row.coverage.owned>=0&&row.coverage.owned<=row.coverage.total&&typeof row.coverage.complete==='boolean'&&typeof row.coverage.scopeUncertain==='boolean'&&['covered','possibleCovered','missing'].every(field=>entries(row.coverage[field])));
           if(!valid){failed.add(request.requestId);failures.add('Missing or invalid item response');}else results.set(request.requestId,row);
         }
       }catch{batch.forEach(request=>failed.add(request.requestId));failures.add(reason);}finally{clearTimeout(timer);}
     }
-    return {results,failed,failures};
+    return {results,failed,failures,apiVersion:version};
   }
 
   // How many times something was bought, counted one way for Library rows, bundle badges and the
@@ -1284,7 +1308,18 @@
   }
   async function galacticCapabilities(send){
     const status=await companionCall(send,{type:'GET_STATUS'});if(status.ready===false)throw Error('Galactic Library is not ready.');const caps=status.capabilities;
-    return {advertised:Boolean(caps&&typeof caps==='object'),mediaTypes:Array.isArray(caps?.mediaTypes)?caps.mediaTypes.filter(type=>['game','book','audiobook','software'].includes(type)):[],reviewedContents:caps?.reviewedContents===true,entitlementReminders:caps?.entitlementReminders===true};
+    const apiVersions=Array.isArray(status.apiVersions)?status.apiVersions.filter(v=>Number.isInteger(v)&&v>=1):[1];
+    return {
+      advertised:Boolean(caps&&typeof caps==='object'),
+      apiVersions,
+      matchApiVersion:apiVersions.includes(2)?2:1,
+      mediaTypes:Array.isArray(caps?.mediaTypes)?caps.mediaTypes.filter(type=>['game','book','audiobook','software'].includes(type)):[],
+      identifiers:Array.isArray(caps?.identifiers)?caps.identifiers.filter(id=>typeof id==='string'):[],
+      perItemErrors:caps?.perItemErrors===true,
+      separatedEntitlement:caps?.separatedEntitlement===true,
+      reviewedContents:caps?.reviewedContents===true,
+      entitlementReminders:caps?.entitlementReminders===true
+    };
   }
   async function testGalacticLink(send){const ping=await companionCall(send,{type:'PING'}),capabilities=await galacticCapabilities(send);return {appVersion:typeof ping.appVersion==='string'?ping.appVersion.slice(0,40):'',...capabilities};}
 

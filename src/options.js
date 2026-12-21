@@ -242,8 +242,8 @@ import { localKeyReminders, backupRestoreState, createLibraryBackup, parseLibrar
       const isbnB = (b.externalIds?.isbn || b.isbn || '').trim().toUpperCase();
       if (isbnA && isbnB && isbnA !== isbnB) return false;
 
-      const steamA = (a.externalIds?.steamAppId || a.steamAppId || '').trim();
-      const steamB = (b.externalIds?.steamAppId || b.steamAppId || '').trim();
+      const steamA = globalThis.FanaticalLibrary?.externalIds?.(a)?.steamAppId || '';
+      const steamB = globalThis.FanaticalLibrary?.externalIds?.(b)?.steamAppId || '';
       if (steamA && steamB && steamA !== steamB) return false;
     }
 

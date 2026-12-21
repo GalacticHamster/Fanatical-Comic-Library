@@ -515,11 +515,22 @@
       state.galacticStatus = 'Not linked; local library only.';
       return;
     }
-    if(state.capabilityId!==extensionId&&products.some(product=>product.mediaType==='software')){
-      state.capabilityId=extensionId;state.softwareSupported=false;state.capabilityFailed=false;
-      try{const capabilities=await F.galacticCapabilities(message=>chrome.runtime.sendMessage(extensionId,message));if(revision!==state.revision||pageUrl!==location.href)return;state.softwareSupported=capabilities.mediaTypes.includes('software');}catch{if(revision!==state.revision||pageUrl!==location.href)return;state.capabilityFailed=true;}
+    if (state.capabilityId !== extensionId && availability.state === 'participating') {
+      state.capabilityId = extensionId; state.softwareSupported = false; state.capabilityFailed = false;
+      state.matchApiVersion = 1; state.galacticIdentifiers = [];
+      try {
+        const capabilities = await F.galacticCapabilities(message => chrome.runtime.sendMessage(extensionId, message));
+        if (revision !== state.revision || pageUrl !== location.href) return;
+        state.softwareSupported = capabilities.mediaTypes.includes('software');
+        state.matchApiVersion = capabilities.matchApiVersion === 2 ? 2 : 1;
+        state.galacticIdentifiers = capabilities.identifiers ?? [];
+      } catch {
+        if (revision !== state.revision || pageUrl !== location.href) return;
+        if (products.some(product => product.mediaType === 'software')) state.capabilityFailed = true;
+      }
     }
-    const requests = [...new Map(F.galacticRequestItems(products,state.softwareSupported).map(request => { request.requestId = requestId(request); return [request.requestId, request]; })).values()].filter(request => !state.galactic.has(request.requestId));
+    const matchApiVersion = state.matchApiVersion === 2 ? 2 : 1;
+    const requests = [...new Map(F.galacticRequestItems(products, state.softwareSupported, { apiVersion: matchApiVersion, identifiers: state.galacticIdentifiers }).map(request => { request.requestId = requestId(request); return [request.requestId, request]; })).values()].filter(request => !state.galactic.has(request.requestId));
     if(state.capabilityFailed&&!requests.length){state.galacticStatus='Check incomplete: capability check failed; software ownership is unresolved.';return;}
     if (!requests.length && !state.galactic.size) { state.galacticStatus = 'No unresolved supported items to check; pairing has not been tested on this page.'; return; }
     let permissionRevoked = false;
@@ -530,7 +541,7 @@
         if (F.galacticPermissionDenied(response)) permissionRevoked=true;
         return response;
       },message);
-    });
+    }, undefined, { apiVersion: matchApiVersion });
     if (revision !== state.revision || pageUrl !== location.href) return;
     if (permissionRevoked) {
       state.galacticEnabled=false; state.galacticConnectionState='unlinked';

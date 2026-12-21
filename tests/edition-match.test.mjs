@@ -4,9 +4,9 @@ import '../src/shared.js';
 import { parseBundle } from '../src/bundle-parser.mjs';
 
 const F = globalThis.FanaticalLibrary;
-const base = { source: 'fanatical', sourceItemId: 'base-123456', title: 'Space Adventure', mediaType: 'game', externalIds: { steamAppId: '42' } };
-const deluxe = { sourceItemId: 'deluxe-123456', title: 'Space Adventure Deluxe Edition', mediaType: 'game', externalIds: { steamAppId: '42' } };
-const bonus = { sourceItemId: 'bonus-123456', title: 'Space Adventure Bonus Content', mediaType: 'game', externalIds: { steamAppId: '42' } };
+const base = { source: 'fanatical', sourceItemId: 'base-123456', title: 'Space Adventure', mediaType: 'game', externalIds: { steamAppId: '42', steamAppIdVerified: true } };
+const deluxe = { sourceItemId: 'deluxe-123456', title: 'Space Adventure Deluxe Edition', mediaType: 'game', externalIds: { steamAppId: '42', steamAppIdVerified: true } };
+const bonus = { sourceItemId: 'bonus-123456', title: 'Space Adventure Bonus Content', mediaType: 'game', externalIds: { steamAppId: '42', steamAppIdVerified: true } };
 
 test('base game and deluxe package with the same Steam App ID remain Possible in both directions', () => {
   for (const [candidate, library] of [[deluxe, [base]], [base, [{ ...deluxe, source: 'fanatical' }]]]) {
@@ -86,9 +86,9 @@ test('qualifying titles with a shared App ID but no exact edition identity need 
 });
 
 test('catalogue component metadata is allowlisted and reaches the matcher', () => {
-  const parsed = parseBundle({ _id: 'bundle-123456', name: 'Games', bundles: [{ games: [{ _id: deluxe.sourceItemId, name: deluxe.title, type: 'game', steam: { id: 42 }, components: [
-    { _id: base.sourceItemId, name: base.title, type: 'game', steam: { id: 42, key: 'SECRET' }, email: 'SECRET' },
-    { _id: bonus.sourceItemId, name: bonus.title, type: 'game', steam: { id: 42 } }
+  const parsed = parseBundle({ _id: 'bundle-123456', name: 'Games', bundles: [{ games: [{ _id: deluxe.sourceItemId, name: deluxe.title, type: 'game', steam: { type: 'app', id: 42 }, components: [
+    { _id: base.sourceItemId, name: base.title, type: 'game', steam: { type: 'app', id: 42, key: 'SECRET' }, email: 'SECRET' },
+    { _id: bonus.sourceItemId, name: bonus.title, type: 'game', steam: { type: 'app', id: 42 } }
   ] }] }] });
   assert.equal(JSON.stringify(parsed).includes('SECRET'), false);
   assert.equal(F.classify(parsed.products[0], [base]).state, 'partial');

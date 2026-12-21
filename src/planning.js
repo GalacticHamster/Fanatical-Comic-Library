@@ -27,7 +27,7 @@
     const conflicts=F.identityConflicts(item,wanted,true).filter(reason=>reason!=='Author name variation needs review');
     const packageLabel=value=>kind==='game'?(String(value).match(/\b(base(?: game)?|standard|deluxe|gold|platinum|ultimate|complete|definitive|premium|goty|game of the year)(?: edition)?\s*$/iu)?.[0]||'').toLowerCase():'';
     const packageDifference=packageLabel(item.title)!==packageLabel(wanted.title);
-    const strong=shared||sameTitle||Boolean((item.externalIds?.steamAppId||item.steamAppId)&&(item.externalIds?.steamAppId||item.steamAppId)===(wanted.externalIds?.steamAppId||wanted.steamAppId));
+    const strong=shared||sameTitle||Boolean(F.externalIds(item).steamAppId&&F.externalIds(item).steamAppId===F.externalIds(wanted).steamAppId);
     if(strong&&!conflicts.length&&!packageDifference)return 'match';
     if(strong||F.classify(item,[wanted]).state==='possible')return 'related';
     return 'none';

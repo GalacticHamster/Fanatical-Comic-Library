@@ -59,7 +59,7 @@ test('exact Fanatical ID wins over all weaker signals', () => {
 });
 
 test('compatible Steam IDs prove local ownership', () => {
-  const result = F.classify({ sourceItemId: 'different-123456', title: 'Renamed Game', mediaType: 'game', externalIds: { steamAppId: '123' } }, [owned({ externalIds: { steamAppId: '123' } })]);
+  const result = F.classify({ sourceItemId: 'different-123456', title: 'Renamed Game', mediaType: 'game', externalIds: { steamAppId: '123', steamAppIdVerified: true } }, [owned({ externalIds: { steamAppId: '123', steamAppIdVerified: true } })]);
   assert.equal(result.state, 'owned');
   assert.equal(result.reason, 'exact Steam App ID');
 });
