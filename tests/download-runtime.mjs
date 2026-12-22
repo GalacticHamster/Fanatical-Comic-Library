@@ -62,6 +62,7 @@ try {
   await click('manager', '#dl-enable');
   await until('the setup notice closes', async () => !await shown('manager', '#dl-setup'));
   await until('the open Fanatical tab registers once enabled', async () => (await dl('state')).providerTabs === 1);
+  await until('the page shows that Fanatical is connected', async () => !await shown('manager', '#dl-provider'));
   assert.equal(await run('manager', 'return await fan.has();'), !firefox, 'enabling requested no permission');
   log('Enable Download Manager registers the open Fanatical tab and requests no permission');
 

@@ -4,6 +4,7 @@
   "requests": [
     "FANATICAL_GET_PUBLIC_BUNDLE",
     "PING",
+    "GET_STATUS",
     "MATCH_ITEMS"
   ]
 }
