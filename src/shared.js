@@ -865,7 +865,11 @@
   function mergeGalactic(local, result, product, coverage = null) {
     if (!product && local?.state === 'owned') return local;
     product ||= local?.offered || {};
-    const steamAppVerified = record => Boolean(externalIds(product).steamAppId) && /Steam AppID/u.test(record?.reason ?? '');
+    // Structured, validated identity evidence from GL (MATCH_ITEMS identityBasis): the
+    // offered product's verified Steam AppID equals the saved record's validated AppID.
+    // Reason text is for people and is never interpreted. Older GL versions and
+    // responses without this exact evidence keep the conservative installment safeguard.
+    const steamAppVerified = record => Boolean(externalIds(product).steamAppId) && record?.evidence?.identityBasis === 'steam-app-id';
     if (result && mediaType(product.mediaType ?? product.kind) === 'game') result = {...result, ...Object.fromEntries(['matches','possibleMatches','partialMatches'].map(key => [key, (result[key] ?? []).filter(record => steamAppVerified(record) || !global.LibraryMatchingPolicy.gameInstallmentConflict(product.title, record.title, 'game'))]))};
     const records = (result?.matches ?? []).filter(record => record.provider !== 'fanatical');
     const strongEdition = record => {
