@@ -14,7 +14,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
 const firefox=process.argv.includes('--firefox'),from=process.env.FAN_UPGRADE_FROM??'1.0.6',suffix=firefox?'-firefox':'';
-assert(['1.0.0','1.0.1','1.0.2','1.0.4','1.0.5','1.0.6','1.0.7','1.1.0'].includes(from));
+assert(['1.0.0','1.0.1','1.0.2','1.0.4','1.0.5','1.0.6','1.0.7','1.1.0','1.1.1'].includes(from));
 const supplied=process.env.FAN_UPGRADE_FROM_PACKAGE;
 const archive=supplied?resolve(supplied):fileURLToPath(new URL(`../dist/${['1.0.6','1.0.7'].includes(from)?from+'-rc1/':''}FanaticalLibrary-${from}${suffix}.zip`,import.meta.url));
 const oldZip=await readFile(archive),oldFiles=readRuntimeZip(oldZip);

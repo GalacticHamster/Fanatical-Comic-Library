@@ -1,4 +1,4 @@
-# Fanatical Library 1.0.3
+# Fanatical Library
 
 Fanatical Library is an unofficial Chrome and Firefox extension that helps you
 compare Fanatical standard/tiered bundles and Pick & Mix offers with your saved
@@ -14,7 +14,7 @@ It is not affiliated with or endorsed by Fanatical.
 
 ## Installation and availability
 
-Version **1.1.0** supports Chrome and Firefox desktop 140+ and introduces the Download Manager beta. 1.0.7 is the published baseline; 1.1.0 is a local release candidate and has not been submitted by this preparation. Verified store links will be added when available. Normal Firefox distribution requires signing.
+Version **1.2.0** supports Chrome and Firefox desktop 140+. It improves Steam game matching with Galactic Library; the Download Manager beta was introduced in 1.1.0. 1.2.0 is a local release candidate and has not been submitted by this preparation. Verified store links will be added when available. Normal Firefox distribution requires signing.
 
 For source installation or temporary Firefox testing, see [Development and testing](#development-and-testing).
 

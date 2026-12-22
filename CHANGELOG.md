@@ -1,8 +1,12 @@
 # Release notes
 
-## Unreleased
+## 1.2.0
 
 - **Steam game matches:** When a storefront game is a different installment by title (for example a sequel number), Fanatical Library now treats it as owned elsewhere only when Galactic Library confirms the same verified Steam AppID with structured evidence, not by reading explanation text. A conflicting AppID can no longer pass as a match because its explanation mentions Steam. With older Galactic Library versions such games stay Possible for review.
+- **Galactic Library matching:** With Galactic Library 1.3.0, storefront games are also compared by Steam AppID when Fanatical marks the identifier as an application, and one item that cannot be checked no longer affects the others. Earlier Galactic Library versions keep working as before.
+- **Steam identifiers in your purchases:** A saved Fanatical Steam identifier is used for matching only when Fanatical marked it as an application. Other saved identifiers are kept but ignored; those games still match by title.
+- **Purchase sharing:** A manual import running while automatic sharing starts no longer stops sharing with Needs attention; sharing waits and finishes afterwards.
+- **Upgrade:** Saved purchases, accounts, reminders, Download Manager records and Galactic Library pairing are kept. Permissions and extension IDs are unchanged. Works with Galactic Library 1.2.0 and 1.3.0.
 
 ## 1.1.1
 
