@@ -25,7 +25,7 @@ try{
     await writeFile(join(profile,'user.js'),`user_pref("marionette.port",${port});\nuser_pref("extensions.update.enabled",false);\n`);
     child=spawn(binary,['--headless','--no-remote','--profile',profile,'--marionette','--remote-allow-system-access','about:blank'],{windowsHide:true,env:{...process.env,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS:'1'},stdio:['ignore','pipe','pipe']});exited=new Promise(done=>child.once('exit',done));
     driver=await firefoxMarionette(port,{timeoutMs:60000});// the large library is written in one command
-    await driver.send('WebDriver:NewSession',{capabilities:{alwaysMatch:{browserName:'firefox',timeouts:{script:60000}}}});
+    await driver.send('WebDriver:NewSession',{capabilities:{alwaysMatch:{browserName:'firefox'}}});await driver.send('WebDriver:SetTimeouts',{script:60000});
     await driver.send('Addon:Install',{path:archive,temporary:true});await driver.send('Marionette:SetContext',{value:'chrome'});
     const response=await driver.send('WebDriver:ExecuteScript',{script:'return WebExtensionPolicy.getByID("fanatical-library@galactichamster.com").getURL("src/options.html");',args:[],newSandbox:true});url=response.value??response;
     await driver.send('Marionette:SetContext',{value:'content'});await driver.send('WebDriver:Navigate',{url});
