@@ -13,13 +13,13 @@ export function chromePipe(child,{timeoutMs=20000}={}){
   child.on('error',error=>protocol.fail(error));child.on('exit',()=>protocol.fail(new Error('Chrome exited.')));return {...protocol,on:listener=>{listeners.add(listener);return()=>listeners.delete(listener);}};
 }
 export async function freePort(){const server=createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
-export async function firefoxMarionette(port){
+export async function firefoxMarionette(port,{timeoutMs=20000}={}){
   let socket;
   for(let attempt=0;attempt<150;attempt++){
     try{socket=await new Promise((resolve,reject)=>{const client=createConnection({host:'127.0.0.1',port});client.once('connect',()=>resolve(client));client.once('error',error=>{client.destroy();reject(error);});});break;}catch{await pause(100);}
   }
   if(!socket)throw new Error('Firefox did not start its local Marionette server.');
-  const protocol=commands(({id,method,params})=>{const body=JSON.stringify([0,id,method,params]);socket.write(`${Buffer.byteLength(body)}:${body}`);});let input=Buffer.alloc(0);
+  const protocol=commands(({id,method,params})=>{const body=JSON.stringify([0,id,method,params]);socket.write(`${Buffer.byteLength(body)}:${body}`);},timeoutMs);let input=Buffer.alloc(0);
   socket.on('data',chunk=>{input=Buffer.concat([input,chunk]);while(true){const colon=input.indexOf(58);if(colon<0)break;const length=Number(input.subarray(0,colon).toString());if(!Number.isSafeInteger(length)||length<1||length>8*1024*1024){protocol.fail(new Error('Invalid Firefox response frame.'));socket.destroy();break;}if(input.length<colon+1+length)break;const value=JSON.parse(input.subarray(colon+1,colon+1+length));input=input.subarray(colon+1+length);if(Array.isArray(value)&&value[0]===1)protocol.receive(value[1],value[2],value[3]);}});
   socket.on('error',error=>protocol.fail(error));socket.on('close',()=>protocol.fail(new Error('Firefox connection closed.')));return {...protocol,close:()=>socket.destroy()};
 }
