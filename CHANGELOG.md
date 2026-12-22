@@ -1,5 +1,9 @@
 # Release notes
 
+## Unreleased
+
+- **Steam game matches:** When a storefront game is a different installment by title (for example a sequel number), Fanatical Library now treats it as owned elsewhere only when Galactic Library confirms the same verified Steam AppID with structured evidence, not by reading explanation text. A conflicting AppID can no longer pass as a match because its explanation mentions Steam. With older Galactic Library versions such games stay Possible for review.
+
 ## 1.1.1
 
 - **Historical key reminder refresh.** Quick updates (**Import new purchases**) now revisit up to 20 earlier purchases
