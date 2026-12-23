@@ -14,7 +14,7 @@ It is not affiliated with or endorsed by Fanatical.
 
 ## Installation and availability
 
-Version **1.2.0** supports Chrome and Firefox desktop 140+. It improves Steam game matching with Galactic Library; the Download Manager beta was introduced in 1.1.0. 1.2.0 is a local release candidate and has not been submitted by this preparation. Verified store links will be added when available. Normal Firefox distribution requires signing.
+Version **1.2.0** supports Chrome and Firefox desktop 140+. It makes game matches safer and works with Galactic Library 1.2.0; Steam AppID matching starts with Galactic Library 1.3.0, which is not yet released. The Download Manager beta was introduced in 1.1.0. 1.2.0 is finalized for both stores. Verified store links will be added when available. Normal Firefox distribution requires signing.
 
 For source installation or temporary Firefox testing, see [Development and testing](#development-and-testing).
 
